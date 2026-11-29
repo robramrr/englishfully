@@ -162,3 +162,15 @@ export function handoutMarkColorCss(color: string): string {
 export function handoutMarkSizeEm(size: string): string {
   return HANDOUT_MARK_SIZES.find((item) => item.id === size)?.em ?? '1em';
 }
+
+export const HANDOUT_IMAGE_SIZES = [
+  { width: '7.5rem', height: '8.5rem' },
+  { width: '11rem', height: '12.5rem' },
+  { width: '14.5rem', height: '16.5rem' },
+  { width: '18rem', height: '20rem' },
+] as const;
+
+export function handoutImageSize(value: number | undefined) {
+  const index = Math.max(0, Math.min(HANDOUT_IMAGE_SIZES.length - 1, Math.round(value || 0)));
+  return HANDOUT_IMAGE_SIZES[index];
+}

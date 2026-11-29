@@ -142,14 +142,19 @@ function hasImage(block: LearningNoteBlock): boolean {
   return /^https?:\/\//i.test((block.imageUrl || '').trim());
 }
 
-function mediaFrom(record: Record<string, unknown>): Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder'> {
+function mediaFrom(
+  record: Record<string, unknown>
+): Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder' | 'imageSize'> {
   const imageUrl = oneLine(record.imageUrl ?? record.image_url, 800);
   const side = oneLine(record.imageSide ?? record.image_side, 8).toLowerCase();
   const border = oneLine(record.imageBorder ?? record.image_border, 24);
-  const media: Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder'> = {};
+  const rawSize = record.imageSize ?? record.image_size;
+  const size = typeof rawSize === 'number' ? rawSize : Number(rawSize);
+  const media: Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder' | 'imageSize'> = {};
   if (/^https?:\/\//i.test(imageUrl)) media.imageUrl = imageUrl;
   if (side === 'left' || side === 'right') media.imageSide = side;
   if (border) media.imageBorder = border;
+  if (Number.isFinite(size) && size > 0) media.imageSize = Math.max(0, Math.min(3, Math.round(size)));
   return media;
 }
 

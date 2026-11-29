@@ -139,6 +139,7 @@ export default function HandoutRichField({
   const rangeRef = useRef<Range | null>(null);
   const sentRef = useRef<string | null>(null);
   const [focused, setFocused] = useState(false);
+  const [tools, setTools] = useState(false);
   const [labelDraft, setLabelDraft] = useState('');
   const [hint, setHint] = useState('');
 
@@ -232,6 +233,7 @@ export default function HandoutRichField({
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
           setFocused(false);
+          setTools(false);
           setHint('');
         }
       }}
@@ -272,6 +274,17 @@ export default function HandoutRichField({
             if (target.tagName !== 'INPUT') event.preventDefault();
           }}
         >
+          <button
+            type="button"
+            aria-pressed={tools}
+            className="border-2 border-[var(--comic-black)] px-2 py-0.5 text-sm font-black"
+            style={tools ? { background: 'var(--comic-secondary)', color: '#fff' } : { background: '#fff' }}
+            onClick={() => setTools((on) => !on)}
+          >
+            Style
+          </button>
+          {tools ? (
+            <>
           <button
             type="button"
             className="border-2 border-[var(--comic-black)] bg-white px-2 py-0.5 text-sm font-black"
@@ -341,6 +354,8 @@ export default function HandoutRichField({
           >
             Clear
           </button>
+            </>
+          ) : null}
         </div>
       ) : null}
       {hint ? <p className="text-xs font-bold text-[var(--comic-danger)]">{hint}</p> : null}

@@ -310,6 +310,8 @@ export type LearningNoteBlock = (
   imageSide?: 'left' | 'right';
   /** Palette color for the picture border. Empty uses navy. "none" removes it. */
   imageBorder?: string;
+  /** 0 is the small default. Higher steps make the picture larger. */
+  imageSize?: number;
 };
 
 export type WorksheetSection =

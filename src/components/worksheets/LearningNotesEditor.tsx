@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import HandoutRichField from './HandoutRichField';
-import { HANDOUT_MARK_COLORS } from '@/lib/worksheets/handoutMarks';
+import { HANDOUT_IMAGE_SIZES, HANDOUT_MARK_COLORS } from '@/lib/worksheets/handoutMarks';
 import {
   emptyConcept,
   emptyExampleAnswer,
@@ -65,12 +65,16 @@ function BlockTools({
   onDown: () => void;
   onRemove: () => void;
   block: LearningNoteBlock;
-  onImage: (patch: Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder'>) => void;
+  onImage: (patch: Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder' | 'imageSize'>) => void;
   children: ReactNode;
 }) {
   const imageUrl = block.imageUrl || '';
   const imageSide = block.imageSide === 'left' ? 'left' : 'right';
   const imageBorder = block.imageBorder || '';
+  const imageSize = Math.max(0, Math.min(HANDOUT_IMAGE_SIZES.length - 1, Math.round(block.imageSize || 0)));
+  function setImage(patch: Partial<Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder' | 'imageSize'>>) {
+    onImage({ imageUrl, imageSide, imageBorder, imageSize, ...patch });
+  }
   return (
     <div className="flex items-start gap-2 border-t-2 border-[var(--brand-gray)] pt-3">
       <div className="flex shrink-0 flex-col gap-1">
@@ -90,7 +94,7 @@ function BlockTools({
           <span className="text-sm font-bold">Image URL</span>
           <input
             value={imageUrl}
-            onChange={(event) => onImage({ imageUrl: event.target.value, imageSide, imageBorder })}
+            onChange={(event) => setImage({ imageUrl: event.target.value })}
             className="comic-input w-full"
             placeholder="https://…"
           />
@@ -101,7 +105,7 @@ function BlockTools({
               type="button"
               className="border-2 border-[var(--comic-black)] px-2 py-0.5 text-sm font-black"
               style={imageSide === 'left' ? { background: 'var(--comic-secondary)', color: '#fff' } : { background: '#fff' }}
-              onClick={() => onImage({ imageUrl, imageSide: 'left', imageBorder })}
+              onClick={() => setImage({ imageSide: 'left' })}
             >
               Left
             </button>
@@ -109,9 +113,27 @@ function BlockTools({
               type="button"
               className="border-2 border-[var(--comic-black)] px-2 py-0.5 text-sm font-black"
               style={imageSide === 'right' ? { background: 'var(--comic-secondary)', color: '#fff' } : { background: '#fff' }}
-              onClick={() => onImage({ imageUrl, imageSide: 'right', imageBorder })}
+              onClick={() => setImage({ imageSide: 'right' })}
             >
               Right
+            </button>
+            <button
+              type="button"
+              className="border-2 border-[var(--comic-black)] bg-white px-2 py-0.5 text-sm font-black disabled:opacity-40"
+              disabled={imageSize <= 0}
+              aria-label="Smaller image"
+              onClick={() => setImage({ imageSize: imageSize - 1 })}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              className="border-2 border-[var(--comic-black)] bg-white px-2 py-0.5 text-sm font-black disabled:opacity-40"
+              disabled={imageSize >= HANDOUT_IMAGE_SIZES.length - 1}
+              aria-label="Larger image"
+              onClick={() => setImage({ imageSize: imageSize + 1 })}
+            >
+              +
             </button>
             <button
               type="button"
@@ -121,7 +143,7 @@ function BlockTools({
                 'h-6 w-6 border-2 border-[var(--comic-black)] bg-white text-xs font-black',
                 imageBorder === 'none' ? 'ring-2 ring-[var(--comic-primary)] ring-offset-1' : '',
               ].join(' ')}
-              onClick={() => onImage({ imageUrl, imageSide, imageBorder: 'none' })}
+              onClick={() => setImage({ imageBorder: 'none' })}
             >
               ×
             </button>
@@ -136,7 +158,7 @@ function BlockTools({
                   imageBorder === color.id || (!imageBorder && color.id === 'navy') ? 'ring-2 ring-[var(--comic-primary)] ring-offset-1' : '',
                 ].join(' ')}
                 style={{ backgroundColor: color.css }}
-                onClick={() => onImage({ imageUrl, imageSide, imageBorder: color.id })}
+                onClick={() => setImage({ imageBorder: color.id })}
               />
             ))}
           </div>

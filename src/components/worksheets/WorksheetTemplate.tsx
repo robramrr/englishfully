@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import HandoutText from './HandoutText';
-import { handoutMarkColorCss } from '@/lib/worksheets/handoutMarks';
+import { handoutImageSize, handoutMarkColorCss } from '@/lib/worksheets/handoutMarks';
 import { questionPieces, sentencePieces } from '@/lib/worksheets/questionSentence';
 import { blankParts, roleplayAnswerLine } from '@/lib/worksheets/roleplay';
 import {
@@ -198,24 +198,41 @@ function SectionBlock({
 
 function NoteFrame({
   block,
+  title,
   children,
 }: {
-  block: { imageUrl?: string; imageSide?: 'left' | 'right'; imageBorder?: string };
+  block: { imageUrl?: string; imageSide?: 'left' | 'right'; imageBorder?: string; imageSize?: number };
+  title?: ReactNode;
   children: ReactNode;
 }) {
   const src = safeImageUrl(block.imageUrl || '');
-  if (!src) return <>{children}</>;
+  if (!src) {
+    return (
+      <>
+        {title}
+        {children}
+      </>
+    );
+  }
   const left = block.imageSide === 'left';
   const border = (block.imageBorder || '').trim();
   const color = border === 'none' ? '' : handoutMarkColorCss(border || 'navy');
   const frame = color && color !== 'inherit' ? { border: `2px solid ${color}` } : undefined;
-  const image = <img src={src} alt="" style={frame} />;
+  const size = handoutImageSize(block.imageSize);
+  const column = `minmax(0, min(${size.width}, 48%))`;
+  const image = <img src={src} alt="" style={{ ...frame, maxHeight: size.height }} />;
   return (
-    <div className={left ? 'ln-media ln-media-left' : 'ln-media'}>
-      {left ? image : null}
-      <div className="ln-media-body">{children}</div>
-      {left ? null : image}
-    </div>
+    <>
+      {title}
+      <div
+        className="ln-media"
+        style={{ gridTemplateColumns: left ? `${column} minmax(0, 1fr)` : `minmax(0, 1fr) ${column}` }}
+      >
+        {left ? image : null}
+        <div className="ln-media-body">{children}</div>
+        {left ? null : image}
+      </div>
+    </>
   );
 }
 
@@ -227,9 +244,7 @@ function LearningNotesBody({
   return (
     <div className="ln-sheet">
       {section.blocks.map((block) => (
-        <NoteFrame key={block.id} block={block}>
-          <LearningNoteContents block={block} />
-        </NoteFrame>
+        <LearningNoteContents key={block.id} block={block} />
       ))}
     </div>
   );
@@ -240,53 +255,71 @@ function LearningNoteContents({
 }: {
   block: Extract<WorksheetSection, { type: 'learning_notes' }>['blocks'][number];
 }) {
-  if (block.type === 'introduction') {
-          if (!block.text.trim()) return null;
+        if (block.type === 'introduction') {
+          if (!block.text.trim() && !safeImageUrl(block.imageUrl || '')) return null;
           return (
-            <p key={block.id} className="ln-copy ln-intro">
-              <HandoutText text={block.text} />
-            </p>
+            <NoteFrame block={block}>
+              {block.text.trim() ? (
+                <p className="ln-copy ln-intro">
+                  <HandoutText text={block.text} />
+                </p>
+              ) : null}
+            </NoteFrame>
           );
         }
         if (block.type === 'concept') {
-          if (!block.heading.trim() && !block.explanation.trim() && !block.example.trim()) return null;
+          if (!block.heading.trim() && !block.explanation.trim() && !block.example.trim() && !safeImageUrl(block.imageUrl || '')) return null;
           return (
-            <div key={block.id} className="ln-block">
-              {block.heading.trim() ? (
-                <h3 className="ln-heading">
-                  <HandoutText text={block.heading} />
-                </h3>
-              ) : null}
-              {block.explanation.trim() ? (
-                <p className="ln-copy">
-                  <HandoutText text={block.explanation} />
-                </p>
-              ) : null}
-              {block.example.trim() ? (
-                <p className="ln-example">
-                  <span className="ln-kicker">Example</span> <HandoutText text={block.example} />
-                </p>
-              ) : null}
+            <div className="ln-block">
+              <NoteFrame
+                block={block}
+                title={
+                  block.heading.trim() ? (
+                    <h3 className="ln-heading">
+                      <HandoutText text={block.heading} />
+                    </h3>
+                  ) : null
+                }
+              >
+                {block.explanation.trim() ? (
+                  <p className="ln-copy">
+                    <HandoutText text={block.explanation} />
+                  </p>
+                ) : null}
+                {block.example.trim() ? (
+                  <p className="ln-example">
+                    <span className="ln-kicker">Example</span> <HandoutText text={block.example} />
+                  </p>
+                ) : null}
+              </NoteFrame>
             </div>
           );
         }
         if (block.type === 'steps') {
           const steps = block.steps.map((step) => step.trim()).filter(Boolean);
-          if (!steps.length) return null;
+          if (!steps.length && !block.heading.trim() && !safeImageUrl(block.imageUrl || '')) return null;
           return (
-            <div key={block.id} className="ln-block">
-              {block.heading.trim() ? (
-                <h3 className="ln-heading">
-                  <HandoutText text={block.heading} />
-                </h3>
-              ) : null}
-              <ol className="ln-steps">
-                {steps.map((step, index) => (
-                  <li key={`${block.id}-${index}`}>
-                    <HandoutText text={step} />
-                  </li>
-                ))}
-              </ol>
+            <div className="ln-block">
+              <NoteFrame
+                block={block}
+                title={
+                  block.heading.trim() ? (
+                    <h3 className="ln-heading">
+                      <HandoutText text={block.heading} />
+                    </h3>
+                  ) : null
+                }
+              >
+                {steps.length ? (
+                  <ol className="ln-steps">
+                    {steps.map((step, index) => (
+                      <li key={`${block.id}-${index}`}>
+                        <HandoutText text={step} />
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+              </NoteFrame>
             </div>
           );
         }
@@ -294,12 +327,17 @@ function LearningNoteContents({
           const parts = block.parts.filter((part) => part.text.trim() || part.note.trim() || part.label.trim());
           if (!block.answer.trim() && parts.length === 0) return null;
           return (
-            <div key={block.id} className="ln-block">
-              {block.heading.trim() ? (
-                <h3 className="ln-heading">
-                  <HandoutText text={block.heading} />
-                </h3>
-              ) : null}
+            <div className="ln-block">
+              <NoteFrame
+                block={block}
+                title={
+                  block.heading.trim() ? (
+                    <h3 className="ln-heading">
+                      <HandoutText text={block.heading} />
+                    </h3>
+                  ) : null
+                }
+              >
               {block.showParagraph && block.answer.trim() ? (
                 <p className="ln-copy ln-answer">
                   <HandoutText text={block.answer} />
@@ -324,6 +362,7 @@ function LearningNoteContents({
                   ) : null}
                 </div>
               ))}
+              </NoteFrame>
             </div>
           );
         }
@@ -332,12 +371,17 @@ function LearningNoteContents({
           const rows = block.rows.filter((row) => row.some((cell) => cell.trim()));
           if (!columns.some(Boolean) && rows.length === 0) return null;
           return (
-            <div key={block.id} className="ln-block">
-              {block.heading.trim() ? (
-                <h3 className="ln-heading">
-                  <HandoutText text={block.heading} />
-                </h3>
-              ) : null}
+            <div className="ln-block">
+              <NoteFrame
+                block={block}
+                title={
+                  block.heading.trim() ? (
+                    <h3 className="ln-heading">
+                      <HandoutText text={block.heading} />
+                    </h3>
+                  ) : null
+                }
+              >
               <table className="ln-table">
                 {columns.some(Boolean) ? (
                   <thead>
@@ -362,6 +406,7 @@ function LearningNoteContents({
                   ))}
                 </tbody>
               </table>
+              </NoteFrame>
             </div>
           );
         }
@@ -376,12 +421,17 @@ function LearningNoteContents({
             return null;
           }
           return (
-            <div key={block.id} className="ln-block">
-              {block.heading.trim() ? (
-                <h3 className="ln-heading">
-                  <HandoutText text={block.heading} />
-                </h3>
-              ) : null}
+            <div className="ln-block">
+              <NoteFrame
+                block={block}
+                title={
+                  block.heading.trim() ? (
+                    <h3 className="ln-heading">
+                      <HandoutText text={block.heading} />
+                    </h3>
+                  ) : null
+                }
+              >
               <div className="ln-versus">
                 <div className="ln-versus-side">
                   {block.leftLabel.trim() ? (
@@ -409,29 +459,36 @@ function LearningNoteContents({
                   ) : null}
                 </div>
               </div>
+              </NoteFrame>
             </div>
           );
         }
         if (block.type === 'takeaway') {
           const label = (block.heading ?? 'Key takeaway').trim();
-          if (!block.text.trim()) return null;
+          if (!block.text.trim() && !safeImageUrl(block.imageUrl || '')) return null;
           return (
-            <p key={block.id} className="ln-takeaway">
-              {label ? <span className="ln-kicker">{label}</span> : null}
-              {label && block.text.trim() ? ' ' : null}
-              <HandoutText text={block.text} />
-            </p>
+            <div className="ln-takeaway">
+              <NoteFrame block={block} title={label ? <span className="ln-kicker">{label}</span> : null}>
+                {label && block.text.trim() && !safeImageUrl(block.imageUrl || '') ? ' ' : null}
+                {block.text.trim() ? <HandoutText text={block.text} /> : null}
+              </NoteFrame>
+            </div>
           );
         }
         const prompts = block.items.filter((item) => item.prompt.trim());
         if (!prompts.length) return null;
         return (
-          <div key={block.id} className="ln-block">
-            {block.heading.trim() ? (
-              <h3 className="ln-heading">
-                <HandoutText text={block.heading} />
-              </h3>
-            ) : null}
+          <div className="ln-block">
+            <NoteFrame
+              block={block}
+              title={
+                block.heading.trim() ? (
+                  <h3 className="ln-heading">
+                    <HandoutText text={block.heading} />
+                  </h3>
+                ) : null
+              }
+            >
             <ol className="worksheet-list">
               {prompts.map((item, index) => (
                 <ItemNumber key={item.id} index={index}>
@@ -442,6 +499,7 @@ function LearningNoteContents({
                 </ItemNumber>
               ))}
             </ol>
+            </NoteFrame>
           </div>
         );
 }
@@ -1381,23 +1439,17 @@ const SHEET_CSS = `
 }
 .ln-media {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7.5rem;
-  gap: 0.55rem;
+  gap: 0.7rem;
   align-items: start;
-  margin-top: 0.65rem;
+  margin-top: 0.7rem;
   break-inside: avoid;
   page-break-inside: avoid;
 }
-.ln-sheet > .ln-media:first-child {
-  margin-top: 0;
-}
-.ln-media-left {
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-}
 .ln-media img {
   width: 100%;
-  max-height: 8.5rem;
+  height: auto;
   object-fit: contain;
+  display: block;
   background: #fff;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
