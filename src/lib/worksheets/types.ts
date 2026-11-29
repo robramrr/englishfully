@@ -280,7 +280,7 @@ export interface LearningNotePracticeItem {
   answer: string;
 }
 
-export type LearningNoteBlock =
+export type LearningNoteBlock = (
   | { id: string; type: 'introduction'; text: string }
   | { id: string; type: 'concept'; heading: string; explanation: string; example: string }
   | { id: string; type: 'steps'; heading: string; steps: string[] }
@@ -303,7 +303,14 @@ export type LearningNoteBlock =
       rightLabel: string;
       rightText: string;
     }
-  | { id: string; type: 'practice'; heading: string; items: LearningNotePracticeItem[] };
+  | { id: string; type: 'practice'; heading: string; items: LearningNotePracticeItem[] }
+) & {
+  /** Optional picture beside this block. */
+  imageUrl?: string;
+  imageSide?: 'left' | 'right';
+  /** Palette color for the picture border. Empty uses navy. "none" removes it. */
+  imageBorder?: string;
+};
 
 export type WorksheetSection =
   | (SectionBase & {

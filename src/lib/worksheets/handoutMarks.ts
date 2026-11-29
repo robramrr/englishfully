@@ -7,17 +7,30 @@ export const HANDOUT_MARK_COLORS = [
 
 export type HandoutMarkColor = (typeof HANDOUT_MARK_COLORS)[number]['id'];
 
+export const HANDOUT_MARK_SIZES = [
+  { id: 'sm', label: 'S', em: '0.89em' },
+  { id: 'md', label: 'M', em: '1em' },
+  { id: 'lg', label: 'L', em: '1.44em' },
+  { id: 'xl', label: 'XL', em: '2em' },
+] as const;
+
+export type HandoutMarkSize = (typeof HANDOUT_MARK_SIZES)[number]['id'];
+
 export interface HandoutMarkRun {
   text: string;
   bold: boolean;
   color: HandoutMarkColor | '';
+  size: HandoutMarkSize | '';
   label: string;
+  labelColor: HandoutMarkColor | '';
 }
 
 interface Frame {
   bold: boolean;
   color: HandoutMarkColor | '';
+  size: HandoutMarkSize | '';
   label: string;
+  labelColor: HandoutMarkColor | '';
 }
 
 const COLOR_IDS = new Set<string>(HANDOUT_MARK_COLORS.map((item) => item.id));
@@ -26,12 +39,16 @@ function isColor(value: string): value is HandoutMarkColor {
   return COLOR_IDS.has(value);
 }
 
+function isSize(value: string): value is HandoutMarkSize {
+  return HANDOUT_MARK_SIZES.some((item) => item.id === value);
+}
+
 function cleanLabel(value: string): string {
   return value.replace(/[[\]]/g, '').trim().slice(0, 12);
 }
 
 function parseOpen(body: string): Frame | null {
-  const frame: Frame = { bold: false, color: '', label: '' };
+  const frame: Frame = { bold: false, color: '', size: '', label: '', labelColor: '' };
   let used = false;
   for (const piece of body.split(',')) {
     const token = piece.trim();
@@ -45,6 +62,20 @@ function parseOpen(body: string): Frame | null {
       const color = token.slice(2);
       if (!isColor(color)) return null;
       frame.color = color;
+      used = true;
+      continue;
+    }
+    if (token.startsWith('s:')) {
+      const size = token.slice(2);
+      if (!isSize(size)) return null;
+      frame.size = size;
+      used = true;
+      continue;
+    }
+    if (token.startsWith('lc:')) {
+      const color = token.slice(3);
+      if (!isColor(color)) return null;
+      frame.labelColor = color;
       used = true;
       continue;
     }
@@ -71,9 +102,11 @@ export function parseHandoutMarks(source: string): HandoutMarkRun[] {
       (frame, item) => ({
         bold: frame.bold || item.bold,
         color: item.color || frame.color,
+        size: item.size || frame.size,
         label: item.label || frame.label,
+        labelColor: item.labelColor || frame.labelColor,
       }),
-      { bold: false, color: '', label: '' }
+      { bold: false, color: '', size: '', label: '', labelColor: '' }
     );
   }
 
@@ -85,12 +118,21 @@ export function parseHandoutMarks(source: string): HandoutMarkRun[] {
       previous &&
       previous.bold === frame.bold &&
       previous.color === frame.color &&
-      previous.label === frame.label
+      previous.size === frame.size &&
+      previous.label === frame.label &&
+      previous.labelColor === frame.labelColor
     ) {
       previous.text += text;
       return;
     }
-    runs.push({ text, bold: frame.bold, color: frame.color, label: frame.label });
+    runs.push({
+      text,
+      bold: frame.bold,
+      color: frame.color,
+      size: frame.size,
+      label: frame.label,
+      labelColor: frame.labelColor,
+    });
   }
 
   while ((match = pattern.exec(source))) {
@@ -101,7 +143,7 @@ export function parseHandoutMarks(source: string): HandoutMarkRun[] {
       continue;
     }
     const body = match[1];
-    if (body === '/' || body === '/b' || body === '/c' || body === '/n') {
+    if (body === '/' || body.startsWith('/')) {
       stack.pop();
       continue;
     }
@@ -115,4 +157,8 @@ export function parseHandoutMarks(source: string): HandoutMarkRun[] {
 
 export function handoutMarkColorCss(color: string): string {
   return HANDOUT_MARK_COLORS.find((item) => item.id === color)?.css ?? 'inherit';
+}
+
+export function handoutMarkSizeEm(size: string): string {
+  return HANDOUT_MARK_SIZES.find((item) => item.id === size)?.em ?? '1em';
 }

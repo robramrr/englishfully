@@ -138,7 +138,23 @@ function practiceItem(raw: unknown): LearningNotePracticeItem | null {
   return { id: createLearningNoteId(), prompt, answer };
 }
 
+function hasImage(block: LearningNoteBlock): boolean {
+  return /^https?:\/\//i.test((block.imageUrl || '').trim());
+}
+
+function mediaFrom(record: Record<string, unknown>): Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder'> {
+  const imageUrl = oneLine(record.imageUrl ?? record.image_url, 800);
+  const side = oneLine(record.imageSide ?? record.image_side, 8).toLowerCase();
+  const border = oneLine(record.imageBorder ?? record.image_border, 24);
+  const media: Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder'> = {};
+  if (/^https?:\/\//i.test(imageUrl)) media.imageUrl = imageUrl;
+  if (side === 'left' || side === 'right') media.imageSide = side;
+  if (border) media.imageBorder = border;
+  return media;
+}
+
 function blockHasContent(block: LearningNoteBlock): boolean {
+  if (hasImage(block)) return true;
   if (block.type === 'introduction') return Boolean(block.text.trim());
   if (block.type === 'takeaway') return Boolean(block.text.trim() || block.heading.trim());
   if (block.type === 'concept') {
@@ -167,9 +183,15 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
   const record = asRecord(raw);
   if (!record) return null;
   const type = oneLine(record.type ?? record.kind, 40).toLowerCase().replace(/[\s-]+/g, '_');
+  const media = mediaFrom(record);
   if (type === 'introduction' || type === 'intro') {
-    const body = text(record.text ?? record.body ?? record.content, 1600);
-    return body ? { id: createLearningNoteId(), type: 'introduction', text: body } : null;
+    const block: LearningNoteBlock = {
+      id: createLearningNoteId(),
+      type: 'introduction',
+      text: text(record.text ?? record.body ?? record.content, 1600),
+      ...media,
+    };
+    return blockHasContent(block) ? block : null;
   }
   if (type === 'concept' || type === 'section') {
     const block: LearningNoteBlock = {
@@ -178,6 +200,7 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       heading: oneLine(record.heading ?? record.title, 120),
       explanation: text(record.explanation ?? record.text ?? record.body, 1600),
       example: text(record.example, 800),
+      ...media,
     };
     return blockHasContent(block) ? block : null;
   }
@@ -186,13 +209,14 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       .map((step) => oneLine(typeof step === 'string' ? step : asRecord(step)?.text, 300))
       .filter(Boolean)
       .slice(0, 12);
-    if (!steps.length) return null;
-    return {
+    const block: LearningNoteBlock = {
       id: createLearningNoteId(),
       type: 'steps',
       heading: oneLine(record.heading ?? record.title, 120),
       steps,
+      ...media,
     };
+    return blockHasContent(block) ? block : null;
   }
   if (type === 'example_answer' || type === 'example' || type === 'model_answer') {
     const parts = asList(record.parts ?? record.sections).map(part).filter((item): item is LearningNoteExamplePart => Boolean(item)).slice(0, 8);
@@ -203,6 +227,7 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       answer: text(record.answer ?? record.paragraph ?? record.text, 2000),
       showParagraph: record.showParagraph !== false && record.show_paragraph !== false,
       parts,
+      ...media,
     };
     return blockHasContent(block) ? block : null;
   }
@@ -220,15 +245,16 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       })
       .filter((row) => row.some((cell) => cell.trim()))
       .slice(0, 16);
-    if (!columns.some((column) => column.trim()) && rows.length === 0) return null;
     const safeColumns = columns.length ? columns : rows[0]?.map((_, index) => `Column ${index + 1}`) || ['', ''];
-    return {
+    const block: LearningNoteBlock = {
       id: createLearningNoteId(),
       type: 'table',
       heading: oneLine(record.heading ?? record.title, 120),
       columns: safeColumns,
       rows: rows.map((row) => Array.from({ length: safeColumns.length }, (_, index) => row[index] || '')),
+      ...media,
     };
+    return blockHasContent(block) ? block : null;
   }
   if (type === 'versus' || type === 'vs' || type === 'comparison') {
     const block: LearningNoteBlock = {
@@ -239,27 +265,35 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       leftText: text(record.leftText ?? record.left ?? record.left_text, 800),
       rightLabel: oneLine(record.rightLabel ?? record.right_label, 80),
       rightText: text(record.rightText ?? record.right ?? record.right_text, 800),
+      ...media,
     };
     return blockHasContent(block) ? block : null;
   }
   if (type === 'takeaway' || type === 'key_takeaway' || type === 'remember') {
     const body = text(record.text ?? record.body ?? record.content, 600);
-    if (!body) return null;
-    const heading = oneLine(record.heading ?? record.title, 80) || 'Key takeaway';
-    return { id: createLearningNoteId(), type: 'takeaway', heading, text: body };
+    const heading = oneLine(record.heading ?? record.title, 80) || (body ? 'Key takeaway' : '');
+    const block: LearningNoteBlock = {
+      id: createLearningNoteId(),
+      type: 'takeaway',
+      heading,
+      text: body,
+      ...media,
+    };
+    return blockHasContent(block) ? block : null;
   }
   if (type === 'practice' || type === 'questions') {
     const items = asList(record.items ?? record.questions)
       .map(practiceItem)
       .filter((item): item is LearningNotePracticeItem => Boolean(item))
       .slice(0, 12);
-    if (!items.length) return null;
-    return {
+    const block: LearningNoteBlock = {
       id: createLearningNoteId(),
       type: 'practice',
       heading: oneLine(record.heading ?? record.title, 120) || 'Practice',
       items,
+      ...media,
     };
+    return blockHasContent(block) ? block : null;
   }
   return null;
 }

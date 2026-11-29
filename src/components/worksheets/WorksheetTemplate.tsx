@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import HandoutText from './HandoutText';
+import { handoutMarkColorCss } from '@/lib/worksheets/handoutMarks';
 import { questionPieces, sentencePieces } from '@/lib/worksheets/questionSentence';
 import { blankParts, roleplayAnswerLine } from '@/lib/worksheets/roleplay';
 import {
@@ -195,6 +196,29 @@ function SectionBlock({
   );
 }
 
+function NoteFrame({
+  block,
+  children,
+}: {
+  block: { imageUrl?: string; imageSide?: 'left' | 'right'; imageBorder?: string };
+  children: ReactNode;
+}) {
+  const src = safeImageUrl(block.imageUrl || '');
+  if (!src) return <>{children}</>;
+  const left = block.imageSide === 'left';
+  const border = (block.imageBorder || '').trim();
+  const color = border === 'none' ? '' : handoutMarkColorCss(border || 'navy');
+  const frame = color && color !== 'inherit' ? { border: `2px solid ${color}` } : undefined;
+  const image = <img src={src} alt="" style={frame} />;
+  return (
+    <div className={left ? 'ln-media ln-media-left' : 'ln-media'}>
+      {left ? image : null}
+      <div className="ln-media-body">{children}</div>
+      {left ? null : image}
+    </div>
+  );
+}
+
 function LearningNotesBody({
   section,
 }: {
@@ -202,8 +226,21 @@ function LearningNotesBody({
 }) {
   return (
     <div className="ln-sheet">
-      {section.blocks.map((block) => {
-        if (block.type === 'introduction') {
+      {section.blocks.map((block) => (
+        <NoteFrame key={block.id} block={block}>
+          <LearningNoteContents block={block} />
+        </NoteFrame>
+      ))}
+    </div>
+  );
+}
+
+function LearningNoteContents({
+  block,
+}: {
+  block: Extract<WorksheetSection, { type: 'learning_notes' }>['blocks'][number];
+}) {
+  if (block.type === 'introduction') {
           if (!block.text.trim()) return null;
           return (
             <p key={block.id} className="ln-copy ln-intro">
@@ -407,9 +444,6 @@ function LearningNotesBody({
             </ol>
           </div>
         );
-      })}
-    </div>
-  );
 }
 
 function SectionBody({ section }: { section: WorksheetSection }) {
@@ -1330,10 +1364,48 @@ const SHEET_CSS = `
   margin: 0.15rem 0 0;
   padding-left: 1.15rem;
 }
+.ln-sheet .ln-steps,
+.ln-sheet .ln-steps li {
+  font-size: 1em;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.45;
+}
 .ln-steps li {
   margin: 0.12rem 0;
   break-inside: avoid;
   page-break-inside: avoid;
+}
+.ln-sheet .ln-steps > li + li {
+  margin-top: 0.12rem;
+}
+.ln-media {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem;
+  gap: 0.55rem;
+  align-items: start;
+  margin-top: 0.65rem;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.ln-sheet > .ln-media:first-child {
+  margin-top: 0;
+}
+.ln-media-left {
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+}
+.ln-media img {
+  width: 100%;
+  max-height: 8.5rem;
+  object-fit: contain;
+  background: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.ln-media .ln-block,
+.ln-media .ln-intro,
+.ln-media .ln-takeaway {
+  margin-top: 0;
 }
 .ln-table {
   width: 100%;
@@ -1369,7 +1441,8 @@ const SHEET_CSS = `
   display: inline-block;
   margin-right: 0.22em;
   padding: 0 0.22em;
-  border: 1px solid currentColor;
+  border: 1px solid var(--brand-navy);
+  color: var(--brand-navy);
   font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.15;

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import HandoutRichField from './HandoutRichField';
+import { HANDOUT_MARK_COLORS } from '@/lib/worksheets/handoutMarks';
 import {
   emptyConcept,
   emptyExampleAnswer,
@@ -53,6 +54,8 @@ function BlockTools({
   onUp,
   onDown,
   onRemove,
+  block,
+  onImage,
   children,
 }: {
   label: string;
@@ -61,8 +64,13 @@ function BlockTools({
   onUp: () => void;
   onDown: () => void;
   onRemove: () => void;
+  block: LearningNoteBlock;
+  onImage: (patch: Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder'>) => void;
   children: ReactNode;
 }) {
+  const imageUrl = block.imageUrl || '';
+  const imageSide = block.imageSide === 'left' ? 'left' : 'right';
+  const imageBorder = block.imageBorder || '';
   return (
     <div className="flex items-start gap-2 border-t-2 border-[var(--brand-gray)] pt-3">
       <div className="flex shrink-0 flex-col gap-1">
@@ -76,7 +84,64 @@ function BlockTools({
           Remove
         </button>
       </div>
-      <div className="min-w-0 flex-1 space-y-2">{children}</div>
+      <div className="min-w-0 flex-1 space-y-2">
+        {children}
+        <label className="block space-y-1">
+          <span className="text-sm font-bold">Image URL</span>
+          <input
+            value={imageUrl}
+            onChange={(event) => onImage({ imageUrl: event.target.value, imageSide, imageBorder })}
+            className="comic-input w-full"
+            placeholder="https://…"
+          />
+        </label>
+        {imageUrl.trim() ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="border-2 border-[var(--comic-black)] px-2 py-0.5 text-sm font-black"
+              style={imageSide === 'left' ? { background: 'var(--comic-secondary)', color: '#fff' } : { background: '#fff' }}
+              onClick={() => onImage({ imageUrl, imageSide: 'left', imageBorder })}
+            >
+              Left
+            </button>
+            <button
+              type="button"
+              className="border-2 border-[var(--comic-black)] px-2 py-0.5 text-sm font-black"
+              style={imageSide === 'right' ? { background: 'var(--comic-secondary)', color: '#fff' } : { background: '#fff' }}
+              onClick={() => onImage({ imageUrl, imageSide: 'right', imageBorder })}
+            >
+              Right
+            </button>
+            <button
+              type="button"
+              title="No border"
+              aria-label="No border"
+              className={[
+                'h-6 w-6 border-2 border-[var(--comic-black)] bg-white text-xs font-black',
+                imageBorder === 'none' ? 'ring-2 ring-[var(--comic-primary)] ring-offset-1' : '',
+              ].join(' ')}
+              onClick={() => onImage({ imageUrl, imageSide, imageBorder: 'none' })}
+            >
+              ×
+            </button>
+            {HANDOUT_MARK_COLORS.map((color) => (
+              <button
+                key={color.id}
+                type="button"
+                title={`${color.label} border`}
+                aria-label={`${color.label} border`}
+                className={[
+                  'h-6 w-6 border-2 border-[var(--comic-black)]',
+                  imageBorder === color.id || (!imageBorder && color.id === 'navy') ? 'ring-2 ring-[var(--comic-primary)] ring-offset-1' : '',
+                ].join(' ')}
+                style={{ backgroundColor: color.css }}
+                onClick={() => onImage({ imageUrl, imageSide, imageBorder: color.id })}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -118,6 +183,8 @@ export default function LearningNotesEditor({
           onUp={() => setBlocks(moveAt(section.blocks, index, -1))}
           onDown={() => setBlocks(moveAt(section.blocks, index, 1))}
           onRemove={() => setBlocks(section.blocks.filter((item) => item.id !== block.id))}
+          block={block}
+          onImage={(patch) => updateBlock(block.id, { ...block, ...patch })}
         >
           {block.type === 'introduction' ? (
             <Field label="Introduction" value={block.text} multiline onChange={(text) => updateBlock(block.id, { ...block, text })} />

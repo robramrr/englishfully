@@ -11,7 +11,9 @@ import {
 } from 'react';
 import {
   HANDOUT_MARK_COLORS,
+  HANDOUT_MARK_SIZES,
   type HandoutMarkColor,
+  type HandoutMarkSize,
   parseHandoutMarks,
 } from '@/lib/worksheets/handoutMarks';
 
@@ -22,12 +24,14 @@ function fillEditor(root: HTMLElement, source: string) {
   for (const run of runs) {
     const lines = run.text.split('\n');
     const parent = document.createElement('span');
-    const marked = Boolean(run.bold || run.color || run.label);
+    const marked = Boolean(run.bold || run.color || run.size || run.label || run.labelColor);
     if (marked) {
       parent.dataset.mark = '1';
       if (run.bold) parent.dataset.b = '1';
       if (run.color) parent.dataset.c = run.color;
+      if (run.size) parent.dataset.s = run.size;
       if (run.label) parent.dataset.n = run.label;
+      if (run.labelColor) parent.dataset.lc = run.labelColor;
     }
     lines.forEach((line, index) => {
       if (index > 0) parent.appendChild(document.createElement('br'));
@@ -52,7 +56,9 @@ function serialize(root: HTMLElement): string {
       const parts: string[] = [];
       if (node.dataset.b === '1') parts.push('b');
       if (node.dataset.c) parts.push(`c:${node.dataset.c}`);
+      if (node.dataset.s) parts.push(`s:${node.dataset.s}`);
       if (node.dataset.n) parts.push(`n:${node.dataset.n}`);
+      if (node.dataset.lc) parts.push(`lc:${node.dataset.lc}`);
       if (parts.length) out += `[[${parts.join(',')}]]`;
       node.childNodes.forEach((child) => walk(child, false));
       if (parts.length) out += '[[/]]';
@@ -165,7 +171,13 @@ export default function HandoutRichField({
     return range;
   }
 
-  function apply(patch: { bold?: boolean; color?: HandoutMarkColor; label?: string }) {
+  function apply(patch: {
+    bold?: boolean;
+    color?: HandoutMarkColor;
+    size?: HandoutMarkSize;
+    label?: string;
+    labelColor?: HandoutMarkColor;
+  }) {
     const range = restoreRange();
     if (!range || range.collapsed) {
       setHint('Select a word or phrase first.');
@@ -175,13 +187,17 @@ export default function HandoutRichField({
     span.dataset.mark = '1';
     if (patch.bold) span.dataset.b = '1';
     if (patch.color) span.dataset.c = patch.color;
+    if (patch.size) span.dataset.s = patch.size;
     if (patch.label) span.dataset.n = patch.label;
+    if (patch.labelColor) span.dataset.lc = patch.labelColor;
     const contents = range.extractContents();
     if (!contents.textContent) return;
     span.appendChild(contents);
     range.insertNode(span);
     rangeRef.current = null;
     commit();
+    const editor = editorRef.current;
+    if (editor) fillEditor(editor, serialize(editor));
   }
 
   function clearMarks() {
@@ -194,6 +210,8 @@ export default function HandoutRichField({
     range.insertNode(document.createTextNode(text));
     rangeRef.current = null;
     commit();
+    const editor = editorRef.current;
+    if (editor) fillEditor(editor, serialize(editor));
   }
 
   const callbacks = useRef({
@@ -226,17 +244,25 @@ export default function HandoutRichField({
         .hn-editor [data-c="red"] { color: var(--brand-red); }
         .hn-editor [data-c="mediumGray"] { color: var(--brand-medium-gray); }
         .hn-editor [data-c="softGray"] { color: var(--brand-soft-gray); }
+        .hn-editor [data-s="sm"] { font-size: 0.89em; }
+        .hn-editor [data-s="lg"] { font-size: 1.44em; }
+        .hn-editor [data-s="xl"] { font-size: 2em; }
         .hn-editor [data-n]::before {
           content: attr(data-n);
           display: inline-block;
           margin-right: 0.2em;
           padding: 0 0.22em;
           border: 1px solid currentColor;
+          color: currentColor;
           font-size: 0.72rem;
           font-weight: 700;
           line-height: 1.15;
           vertical-align: 0.12em;
         }
+        .hn-editor [data-lc="navy"]::before { color: var(--brand-navy); border-color: var(--brand-navy); }
+        .hn-editor [data-lc="red"]::before { color: var(--brand-red); border-color: var(--brand-red); }
+        .hn-editor [data-lc="mediumGray"]::before { color: var(--brand-medium-gray); border-color: var(--brand-medium-gray); }
+        .hn-editor [data-lc="softGray"]::before { color: var(--brand-soft-gray); border-color: var(--brand-soft-gray); }
       `}</style>
       {focused ? (
         <div
@@ -253,6 +279,16 @@ export default function HandoutRichField({
           >
             Bold
           </button>
+          {HANDOUT_MARK_SIZES.map((size) => (
+            <button
+              key={size.id}
+              type="button"
+              className="border-2 border-[var(--comic-black)] bg-white px-1.5 py-0.5 text-xs font-black"
+              onClick={() => apply({ size: size.id })}
+            >
+              {size.label}
+            </button>
+          ))}
           {HANDOUT_MARK_COLORS.map((color) => (
             <button
               key={color.id}
@@ -276,16 +312,28 @@ export default function HandoutRichField({
             type="button"
             className="border-2 border-[var(--comic-black)] bg-white px-2 py-0.5 text-sm font-black"
             onClick={() => {
-              const label = labelDraft.trim();
-              if (!label) {
+              const nextLabel = labelDraft.trim();
+              if (!nextLabel) {
                 setHint('Type a label such as A or 1.');
                 return;
               }
-              apply({ label });
+              apply({ label: nextLabel });
             }}
           >
             Label
           </button>
+          <span className="px-1 text-xs font-bold">Label color</span>
+          {HANDOUT_MARK_COLORS.map((color) => (
+            <button
+              key={`label-${color.id}`}
+              type="button"
+              title={`Label ${color.label}`}
+              aria-label={`Label ${color.label}`}
+              className="h-5 w-5 border-2 border-[var(--comic-black)]"
+              style={{ backgroundColor: color.css }}
+              onClick={() => apply({ labelColor: color.id })}
+            />
+          ))}
           <button
             type="button"
             className="border-2 border-[var(--comic-black)] bg-white px-2 py-0.5 text-sm font-black"
