@@ -8,6 +8,7 @@ import {
   emptyExampleAnswer,
   emptyIntroduction,
   emptyPractice,
+  emptyBullets,
   emptySteps,
   emptyTable,
   emptyTakeaway,
@@ -189,6 +190,7 @@ const ADDERS: { label: string; create: () => LearningNoteBlock }[] = [
   { label: 'Introduction', create: emptyIntroduction },
   { label: 'Concept', create: emptyConcept },
   { label: 'Steps', create: emptySteps },
+  { label: 'Bullets', create: emptyBullets },
   { label: 'Example answer', create: emptyExampleAnswer },
   { label: 'Table', create: emptyTable },
   { label: 'Takeaway', create: emptyTakeaway },
@@ -267,6 +269,40 @@ export default function LearningNotesEditor({
                 onClick={() => updateBlock(block.id, { ...block, steps: [...block.steps, ''] })}
               >
                 Add step
+              </button>
+            </>
+          ) : null}
+          {block.type === 'bullets' ? (
+            <>
+              <Field label="Bullets heading" value={block.heading} onChange={(heading) => updateBlock(block.id, { ...block, heading })} />
+              {block.items.map((item, itemIndex) => (
+                <div key={`${block.id}-bullet-${itemIndex}`} className="flex gap-2">
+                  <div className="min-w-0 flex-1">
+                    <HandoutRichField
+                      label={`Bullet ${itemIndex + 1}`}
+                      value={item}
+                      placeholder={`Bullet ${itemIndex + 1}`}
+                      onChange={(next) => {
+                        const items = block.items.map((entry, entryIndex) => (entryIndex === itemIndex ? next : entry));
+                        updateBlock(block.id, { ...block, items });
+                      }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="border-2 border-[var(--comic-black)] bg-white px-2 text-sm font-black"
+                    onClick={() => updateBlock(block.id, { ...block, items: block.items.filter((_, entryIndex) => entryIndex !== itemIndex) })}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="border-2 border-[var(--comic-black)] bg-white px-2 py-1 text-sm font-black"
+                onClick={() => updateBlock(block.id, { ...block, items: [...block.items, ''] })}
+              >
+                Add bullet
               </button>
             </>
           ) : null}

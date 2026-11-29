@@ -347,6 +347,25 @@ function LearningNoteContents({
             </div>
           );
         }
+        if (block.type === 'bullets') {
+          const items = block.items.map((item) => item.trim()).filter(Boolean);
+          if (!items.length && !block.heading.trim() && !safeImageUrl(block.imageUrl || '')) return null;
+          return (
+            <div className="ln-block">
+              <NoteFrame block={block} title={noteTitle(block.heading)}>
+                {items.length ? (
+                  <ul className="ln-bullets">
+                    {items.map((item, index) => (
+                      <li key={`${block.id}-${index}`}>
+                        <HandoutText text={item} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </NoteFrame>
+            </div>
+          );
+        }
         if (block.type === 'example_answer') {
           const parts = block.parts.filter((part) => part.text.trim() || part.note.trim() || part.label.trim());
           if (!block.answer.trim() && parts.length === 0) return null;
@@ -1403,10 +1422,20 @@ const SHEET_CSS = `
   font-size: 1em;
   line-height: 1.45;
 }
+.ln-copy,
+.ln-example,
+.ln-note,
+.ln-subheading,
+.ln-takeaway,
+.ln-mark,
+.ln-table td,
+.ln-steps li,
+.ln-bullets li {
+  white-space: pre-wrap;
+}
 .ln-copy {
   margin: 0;
   font-weight: 500;
-  white-space: pre-wrap;
 }
 .ln-kicker {
   font-size: 0.72rem;
@@ -1460,6 +1489,26 @@ const SHEET_CSS = `
   page-break-inside: avoid;
 }
 .ln-sheet .ln-steps > li + li {
+  margin-top: 0.12rem;
+}
+.ln-bullets {
+  margin: 0.15rem 0 0;
+  padding-left: 1.15rem;
+  list-style: disc;
+}
+.ln-sheet .ln-bullets,
+.ln-sheet .ln-bullets li {
+  font-size: 1em;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+.ln-bullets li {
+  margin: 0.12rem 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.ln-sheet .ln-bullets > li + li {
   margin-top: 0.12rem;
 }
 .ln-media {

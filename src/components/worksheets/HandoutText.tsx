@@ -1,8 +1,23 @@
+import { Fragment } from 'react';
 import {
   handoutMarkColorCss,
   handoutMarkSizeEm,
   parseHandoutMarks,
 } from '@/lib/worksheets/handoutMarks';
+
+function WithBreaks({ text }: { text: string }) {
+  const lines = text.split('\n');
+  return (
+    <>
+      {lines.map((line, index) => (
+        <Fragment key={index}>
+          {index > 0 ? <br /> : null}
+          {line}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 /** Printed handout text, including bold, size, color, and reference labels. */
 export default function HandoutText({ text }: { text: string }) {
@@ -13,7 +28,11 @@ export default function HandoutText({ text }: { text: string }) {
       {runs.map((run, index) => {
         const sized = run.size && run.size !== 'md';
         if (!run.bold && !run.color && !run.label && !sized) {
-          return <span key={index}>{run.text}</span>;
+          return (
+            <span key={index}>
+              <WithBreaks text={run.text} />
+            </span>
+          );
         }
         const textColor = run.color ? handoutMarkColorCss(run.color) : '';
         const labelColor = run.labelColor ? handoutMarkColorCss(run.labelColor) : textColor;
@@ -34,7 +53,7 @@ export default function HandoutText({ text }: { text: string }) {
                 fontSize: sized ? handoutMarkSizeEm(run.size) : undefined,
               }}
             >
-              {run.text}
+              <WithBreaks text={run.text} />
             </span>
           </span>
         );

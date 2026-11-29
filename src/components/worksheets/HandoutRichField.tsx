@@ -223,7 +223,23 @@ export default function HandoutRichField({
   callbacks.current.commit = commit;
   callbacks.current.remember = remember;
   callbacks.current.onKeyDown = (event) => {
-    if (!multiline && event.key === 'Enter') event.preventDefault();
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!multiline) return;
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    if (!editor || !selection || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return;
+    range.deleteContents();
+    const br = document.createElement('br');
+    range.insertNode(br);
+    if (!br.nextSibling) br.after(document.createElement('br'));
+    range.setStartAfter(br);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    commit();
   };
 
   return (

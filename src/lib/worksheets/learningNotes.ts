@@ -48,6 +48,10 @@ export function emptySteps(): LearningNoteBlock {
   return { id: createLearningNoteId(), type: 'steps', heading: '', subheading: '', steps: ['', ''] };
 }
 
+export function emptyBullets(): LearningNoteBlock {
+  return { id: createLearningNoteId(), type: 'bullets', heading: '', items: ['', ''] };
+}
+
 export function emptyExampleAnswer(): LearningNoteBlock {
   return {
     id: createLearningNoteId(),
@@ -171,6 +175,9 @@ function blockHasContent(block: LearningNoteBlock): boolean {
   if (block.type === 'steps') {
     return Boolean(block.heading.trim() || block.subheading.trim() || block.steps.some((step) => step.trim()));
   }
+  if (block.type === 'bullets') {
+    return Boolean(block.heading.trim() || block.items.some((item) => item.trim()));
+  }
   if (block.type === 'example_answer') {
     return Boolean(block.answer.trim() || block.parts.some((item) => item.text.trim() || item.note.trim()));
   }
@@ -229,6 +236,20 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       heading: oneLine(record.heading ?? record.title, 120),
       subheading: oneLine(record.subheading ?? record.subtitle, 220),
       steps,
+      ...media,
+    };
+    return blockHasContent(block) ? block : null;
+  }
+  if (type === 'bullets' || type === 'bullet' || type === 'bullet_points' || type === 'bullet_point') {
+    const items = asList(record.items ?? record.bullets ?? record.points)
+      .map((item) => oneLine(typeof item === 'string' ? item : asRecord(item)?.text, 300))
+      .filter(Boolean)
+      .slice(0, 16);
+    const block: LearningNoteBlock = {
+      id: createLearningNoteId(),
+      type: 'bullets',
+      heading: oneLine(record.heading ?? record.title, 120),
+      items,
       ...media,
     };
     return blockHasContent(block) ? block : null;
@@ -348,7 +369,7 @@ export function normalizeLearningNotes(raw: unknown): Extract<WorksheetSection, 
 }
 
 const LABEL =
-  /^(title|introduction|intro|concept|heading|subheading|explanation|example|steps|step-by-step|step by step|step|example answer|model answer|table|columns|headings|row|takeaway title|key takeaway|takeaway|versus|vs|left|right|left label|right label|practice|part|note)\s*:\s*(.*)$/i;
+  /^(title|introduction|intro|concept|heading|subheading|explanation|example|steps|step-by-step|step by step|step|bullets|bullet points|bullet point|bullet|example answer|model answer|table|columns|headings|row|takeaway title|key takeaway|takeaway|versus|vs|left|right|left label|right label|practice|part|note)\s*:\s*(.*)$/i;
 
 function labelKey(value: string): string {
   return value.toLowerCase().replace(/\s+/g, ' ');
@@ -358,6 +379,7 @@ type Draft =
   | { kind: 'introduction'; text: string[] }
   | { kind: 'concept'; heading: string; explanation: string[]; example: string[] }
   | { kind: 'steps'; heading: string; subheading: string; steps: string[] }
+  | { kind: 'bullets'; heading: string; items: string[] }
   | { kind: 'example_answer'; heading: string; answer: string[]; parts: { label: string; text: string; note: string }[] }
   | { kind: 'table'; heading: string; subheading: string; columns: string[]; rows: string[][] }
   | { kind: 'takeaway'; heading: string; text: string[] }
@@ -416,6 +438,13 @@ function draftToBlock(draft: Draft): LearningNoteBlock | null {
       steps: draft.steps,
     });
   }
+  if (draft.kind === 'bullets') {
+    return normalizeLearningNoteBlock({
+      type: 'bullets',
+      heading: draft.heading,
+      items: draft.items,
+    });
+  }
   if (draft.kind === 'example_answer') {
     return normalizeLearningNoteBlock({
       type: 'example_answer',
@@ -466,6 +495,7 @@ function appendLoose(draft: Draft | null, line: string) {
   if (draft.kind === 'introduction' || draft.kind === 'takeaway') draft.text.push(line);
   else if (draft.kind === 'concept') draft.explanation.push(line);
   else if (draft.kind === 'steps') draft.steps.push(line.replace(/^\d+[\.\)]\s*/, ''));
+  else if (draft.kind === 'bullets') draft.items.push(line.replace(/^[-*•]\s*/, ''));
   else if (draft.kind === 'example_answer') {
     if (draft.parts.length) draft.parts[draft.parts.length - 1].text = `${draft.parts[draft.parts.length - 1].text} ${line}`.trim();
     else draft.answer.push(line);
@@ -547,6 +577,19 @@ export function parseLabeledLearningNotes(source: string): Extract<WorksheetSect
     }
     if (key === 'subheading') {
       if (draft?.kind === 'steps' || draft?.kind === 'table') draft.subheading = rest;
+      continue;
+    }
+    if (key === 'bullets' || key === 'bullet points' || key === 'bullet point') {
+      flush();
+      draft = { kind: 'bullets', heading: rest, items: [] };
+      continue;
+    }
+    if (key === 'bullet') {
+      if (draft?.kind !== 'bullets') {
+        flush();
+        draft = { kind: 'bullets', heading: '', items: [] };
+      }
+      if (rest) draft.items.push(rest);
       continue;
     }
     if (key === 'step') {

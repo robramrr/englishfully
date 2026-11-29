@@ -40,6 +40,7 @@ Use only these block types, and omit any block you do not need:
 - {"type":"introduction","text":""}
 - {"type":"concept","heading":"","explanation":"","example":""}
 - {"type":"steps","heading":"","subheading":"","steps":["",""]}
+- {"type":"bullets","heading":"","items":["",""]}
 - {"type":"example_answer","heading":"Example answer","answer":"the full answer as one paragraph","showParagraph":true,"parts":[{"label":"Main idea","text":"","note":"why this part matters"}]}
 - {"type":"table","heading":"","subheading":"","columns":["",""],"rows":[["",""]]}
 - {"type":"takeaway","heading":"Key takeaway","text":""}
@@ -47,7 +48,7 @@ Use only these block types, and omit any block you do not need:
 - {"type":"practice","heading":"Practice","items":[{"prompt":"","answer":""}]}
 
 Layout rules:
-- If the paste already uses labels such as Title, Introduction, Concept, Explanation, Example, Steps, Example answer, Part, Table, Columns, Row, Takeaway, Versus, Left, Right, or Practice, copy that wording into the matching fields. Do not paraphrase labeled text.
+- If the paste already uses labels such as Title, Introduction, Concept, Explanation, Example, Steps, Bullets, Bullet, Example answer, Part, Table, Columns, Row, Takeaway, Versus, Left, Right, or Practice, copy that wording into the matching fields. Do not paraphrase labeled text.
 - Use a versus block when the source contrasts two choices, forms, or ideas. Put one side on the left and the other on the right.
 - Otherwise choose a clear teaching order: what it is, the ideas, a model answer or table when useful, one takeaway, and practice only when the source asks for it.
 - Keep it short enough for one or two printed pages. Simple words for the level.
@@ -55,6 +56,7 @@ Layout rules:
 - A takeaway heading is the short label, usually "Key takeaway". Change it only when the source uses another name, such as Reminder.
 - Tables are for phrases, vocabulary, rules, or examples. Use short cells.
 - A steps or table subheading is one short line under that heading. Leave it empty when the heading is enough.
+- Use a bullets block for a short unordered list. Use steps when the order matters.
 - Practice answers are for the teacher key. Leave practice out when the source is only an explanation.`,
       },
       { role: 'user', content: source },

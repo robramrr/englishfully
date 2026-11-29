@@ -284,6 +284,7 @@ export type LearningNoteBlock = (
   | { id: string; type: 'introduction'; text: string }
   | { id: string; type: 'concept'; heading: string; explanation: string; example: string }
   | { id: string; type: 'steps'; heading: string; subheading: string; steps: string[] }
+  | { id: string; type: 'bullets'; heading: string; items: string[] }
   | {
       id: string;
       type: 'example_answer';
