@@ -65,15 +65,20 @@ function BlockTools({
   onDown: () => void;
   onRemove: () => void;
   block: LearningNoteBlock;
-  onImage: (patch: Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder' | 'imageSize'>) => void;
+  onImage: (
+    patch: Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder' | 'imageSize' | 'imageCaption'>
+  ) => void;
   children: ReactNode;
 }) {
   const imageUrl = block.imageUrl || '';
   const imageSide = block.imageSide === 'left' ? 'left' : 'right';
   const imageBorder = block.imageBorder || '';
   const imageSize = Math.max(0, Math.min(HANDOUT_IMAGE_SIZES.length - 1, Math.round(block.imageSize || 0)));
-  function setImage(patch: Partial<Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder' | 'imageSize'>>) {
-    onImage({ imageUrl, imageSide, imageBorder, imageSize, ...patch });
+  const imageCaption = block.imageCaption || '';
+  function setImage(
+    patch: Partial<Pick<LearningNoteBlock, 'imageUrl' | 'imageSide' | 'imageBorder' | 'imageSize' | 'imageCaption'>>
+  ) {
+    onImage({ imageUrl, imageSide, imageBorder, imageSize, imageCaption, ...patch });
   }
   return (
     <div className="flex items-start gap-2 border-t-2 border-[var(--brand-gray)] pt-3">
@@ -162,6 +167,18 @@ function BlockTools({
               />
             ))}
           </div>
+        ) : null}
+        {imageUrl.trim() ? (
+          <label className="block space-y-1">
+            <span className="text-sm font-bold">Caption</span>
+            <input
+              value={imageCaption}
+              onChange={(event) => setImage({ imageCaption: event.target.value })}
+              className="comic-input w-full"
+              placeholder="Optional caption"
+              maxLength={180}
+            />
+          </label>
         ) : null}
       </div>
     </div>

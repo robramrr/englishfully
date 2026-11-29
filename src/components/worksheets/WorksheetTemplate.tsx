@@ -201,7 +201,13 @@ function NoteFrame({
   title,
   children,
 }: {
-  block: { imageUrl?: string; imageSide?: 'left' | 'right'; imageBorder?: string; imageSize?: number };
+  block: {
+    imageUrl?: string;
+    imageSide?: 'left' | 'right';
+    imageBorder?: string;
+    imageSize?: number;
+    imageCaption?: string;
+  };
   title?: ReactNode;
   children: ReactNode;
 }) {
@@ -220,7 +226,13 @@ function NoteFrame({
   const frame = color && color !== 'inherit' ? { border: `2px solid ${color}` } : undefined;
   const size = handoutImageSize(block.imageSize);
   const column = `minmax(0, min(${size.width}, 48%))`;
-  const image = <img src={src} alt="" style={{ ...frame, maxHeight: size.height }} />;
+  const caption = (block.imageCaption || '').trim();
+  const image = (
+    <figure className="ln-figure">
+      <img src={src} alt={caption} style={{ ...frame, maxHeight: size.height }} />
+      {caption ? <figcaption className="ln-caption">{caption}</figcaption> : null}
+    </figure>
+  );
   return (
     <>
       {title}
@@ -1445,6 +1457,11 @@ const SHEET_CSS = `
   break-inside: avoid;
   page-break-inside: avoid;
 }
+.ln-figure {
+  margin: 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
 .ln-media img {
   width: 100%;
   height: auto;
@@ -1453,6 +1470,14 @@ const SHEET_CSS = `
   background: #fff;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+}
+.ln-caption {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--brand-navy);
 }
 .ln-media .ln-block,
 .ln-media .ln-intro,

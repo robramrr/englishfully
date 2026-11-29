@@ -312,6 +312,8 @@ export type LearningNoteBlock = (
   imageBorder?: string;
   /** 0 is the small default. Higher steps make the picture larger. */
   imageSize?: number;
+  /** Short line under the picture. */
+  imageCaption?: string;
 };
 
 export type WorksheetSection =
