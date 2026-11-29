@@ -248,6 +248,26 @@ function NoteFrame({
   );
 }
 
+function noteTitle(heading: string, subheading = '') {
+  const title = heading.trim();
+  const sub = subheading.trim();
+  if (!title && !sub) return null;
+  return (
+    <>
+      {title ? (
+        <h3 className="ln-heading">
+          <HandoutText text={title} />
+        </h3>
+      ) : null}
+      {sub ? (
+        <p className="ln-subheading">
+          <HandoutText text={sub} />
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 function LearningNotesBody({
   section,
 }: {
@@ -309,19 +329,10 @@ function LearningNoteContents({
         }
         if (block.type === 'steps') {
           const steps = block.steps.map((step) => step.trim()).filter(Boolean);
-          if (!steps.length && !block.heading.trim() && !safeImageUrl(block.imageUrl || '')) return null;
+          if (!steps.length && !block.heading.trim() && !block.subheading.trim() && !safeImageUrl(block.imageUrl || '')) return null;
           return (
             <div className="ln-block">
-              <NoteFrame
-                block={block}
-                title={
-                  block.heading.trim() ? (
-                    <h3 className="ln-heading">
-                      <HandoutText text={block.heading} />
-                    </h3>
-                  ) : null
-                }
-              >
+              <NoteFrame block={block} title={noteTitle(block.heading, block.subheading)}>
                 {steps.length ? (
                   <ol className="ln-steps">
                     {steps.map((step, index) => (
@@ -381,19 +392,10 @@ function LearningNoteContents({
         if (block.type === 'table') {
           const columns = block.columns.map((column) => column.trim());
           const rows = block.rows.filter((row) => row.some((cell) => cell.trim()));
-          if (!columns.some(Boolean) && rows.length === 0) return null;
+          if (!columns.some(Boolean) && rows.length === 0 && !block.heading.trim() && !block.subheading.trim()) return null;
           return (
             <div className="ln-block">
-              <NoteFrame
-                block={block}
-                title={
-                  block.heading.trim() ? (
-                    <h3 className="ln-heading">
-                      <HandoutText text={block.heading} />
-                    </h3>
-                  ) : null
-                }
-              >
+              <NoteFrame block={block} title={noteTitle(block.heading, block.subheading)}>
               <table className="ln-table">
                 {columns.some(Boolean) ? (
                   <thead>
@@ -1373,6 +1375,15 @@ const SHEET_CSS = `
   margin: 0 0 0.15rem;
   font-size: 1.05rem;
   font-weight: 700;
+  color: var(--brand-navy);
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.ln-subheading {
+  margin: 0 0 0.25rem;
+  font-size: 1em;
+  font-weight: 500;
+  line-height: 1.45;
   color: var(--brand-navy);
   break-after: avoid;
   page-break-after: avoid;

@@ -283,7 +283,7 @@ export interface LearningNotePracticeItem {
 export type LearningNoteBlock = (
   | { id: string; type: 'introduction'; text: string }
   | { id: string; type: 'concept'; heading: string; explanation: string; example: string }
-  | { id: string; type: 'steps'; heading: string; steps: string[] }
+  | { id: string; type: 'steps'; heading: string; subheading: string; steps: string[] }
   | {
       id: string;
       type: 'example_answer';
@@ -292,7 +292,7 @@ export type LearningNoteBlock = (
       showParagraph: boolean;
       parts: LearningNoteExamplePart[];
     }
-  | { id: string; type: 'table'; heading: string; columns: string[]; rows: string[][] }
+  | { id: string; type: 'table'; heading: string; subheading: string; columns: string[]; rows: string[][] }
   | { id: string; type: 'takeaway'; heading: string; text: string }
   | {
       id: string;

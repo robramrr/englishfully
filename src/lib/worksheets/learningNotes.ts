@@ -45,7 +45,7 @@ export function emptyConcept(): LearningNoteBlock {
 }
 
 export function emptySteps(): LearningNoteBlock {
-  return { id: createLearningNoteId(), type: 'steps', heading: '', steps: ['', ''] };
+  return { id: createLearningNoteId(), type: 'steps', heading: '', subheading: '', steps: ['', ''] };
 }
 
 export function emptyExampleAnswer(): LearningNoteBlock {
@@ -68,6 +68,7 @@ export function emptyTable(): LearningNoteBlock {
     id: createLearningNoteId(),
     type: 'table',
     heading: '',
+    subheading: '',
     columns: ['', ''],
     rows: [
       ['', ''],
@@ -167,12 +168,18 @@ function blockHasContent(block: LearningNoteBlock): boolean {
   if (block.type === 'concept') {
     return Boolean(block.heading.trim() || block.explanation.trim() || block.example.trim());
   }
-  if (block.type === 'steps') return block.steps.some((step) => step.trim());
+  if (block.type === 'steps') {
+    return Boolean(block.heading.trim() || block.subheading.trim() || block.steps.some((step) => step.trim()));
+  }
   if (block.type === 'example_answer') {
     return Boolean(block.answer.trim() || block.parts.some((item) => item.text.trim() || item.note.trim()));
   }
   if (block.type === 'table') {
-    return block.rows.some((row) => row.some((cell) => cell.trim())) || block.columns.some((column) => column.trim());
+    return (
+      Boolean(block.heading.trim() || block.subheading.trim()) ||
+      block.rows.some((row) => row.some((cell) => cell.trim())) ||
+      block.columns.some((column) => column.trim())
+    );
   }
   if (block.type === 'versus') {
     return Boolean(
@@ -220,6 +227,7 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       id: createLearningNoteId(),
       type: 'steps',
       heading: oneLine(record.heading ?? record.title, 120),
+      subheading: oneLine(record.subheading ?? record.subtitle, 220),
       steps,
       ...media,
     };
@@ -257,6 +265,7 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       id: createLearningNoteId(),
       type: 'table',
       heading: oneLine(record.heading ?? record.title, 120),
+      subheading: oneLine(record.subheading ?? record.subtitle, 220),
       columns: safeColumns,
       rows: rows.map((row) => Array.from({ length: safeColumns.length }, (_, index) => row[index] || '')),
       ...media,
@@ -321,7 +330,7 @@ export function normalizeLearningNotes(raw: unknown): Extract<WorksheetSection, 
 }
 
 const LABEL =
-  /^(title|introduction|intro|concept|heading|explanation|example|steps|step-by-step|step by step|step|example answer|model answer|table|columns|headings|row|takeaway title|key takeaway|takeaway|versus|vs|left|right|left label|right label|practice|part|note)\s*:\s*(.*)$/i;
+  /^(title|introduction|intro|concept|heading|subheading|explanation|example|steps|step-by-step|step by step|step|example answer|model answer|table|columns|headings|row|takeaway title|key takeaway|takeaway|versus|vs|left|right|left label|right label|practice|part|note)\s*:\s*(.*)$/i;
 
 function labelKey(value: string): string {
   return value.toLowerCase().replace(/\s+/g, ' ');
@@ -330,9 +339,9 @@ function labelKey(value: string): string {
 type Draft =
   | { kind: 'introduction'; text: string[] }
   | { kind: 'concept'; heading: string; explanation: string[]; example: string[] }
-  | { kind: 'steps'; heading: string; steps: string[] }
+  | { kind: 'steps'; heading: string; subheading: string; steps: string[] }
   | { kind: 'example_answer'; heading: string; answer: string[]; parts: { label: string; text: string; note: string }[] }
-  | { kind: 'table'; heading: string; columns: string[]; rows: string[][] }
+  | { kind: 'table'; heading: string; subheading: string; columns: string[]; rows: string[][] }
   | { kind: 'takeaway'; heading: string; text: string[] }
   | {
       kind: 'versus';
@@ -382,7 +391,12 @@ function draftToBlock(draft: Draft): LearningNoteBlock | null {
     });
   }
   if (draft.kind === 'steps') {
-    return normalizeLearningNoteBlock({ type: 'steps', heading: draft.heading, steps: draft.steps });
+    return normalizeLearningNoteBlock({
+      type: 'steps',
+      heading: draft.heading,
+      subheading: draft.subheading,
+      steps: draft.steps,
+    });
   }
   if (draft.kind === 'example_answer') {
     return normalizeLearningNoteBlock({
@@ -397,6 +411,7 @@ function draftToBlock(draft: Draft): LearningNoteBlock | null {
     return normalizeLearningNoteBlock({
       type: 'table',
       heading: draft.heading,
+      subheading: draft.subheading,
       columns: draft.columns,
       rows: draft.rows,
     });
@@ -509,13 +524,17 @@ export function parseLabeledLearningNotes(source: string): Extract<WorksheetSect
     }
     if (key === 'steps' || key === 'step-by-step' || key === 'step by step') {
       flush();
-      draft = { kind: 'steps', heading: rest, steps: [] };
+      draft = { kind: 'steps', heading: rest, subheading: '', steps: [] };
+      continue;
+    }
+    if (key === 'subheading') {
+      if (draft?.kind === 'steps' || draft?.kind === 'table') draft.subheading = rest;
       continue;
     }
     if (key === 'step') {
       if (draft?.kind !== 'steps') {
         flush();
-        draft = { kind: 'steps', heading: '', steps: [] };
+        draft = { kind: 'steps', heading: '', subheading: '', steps: [] };
       }
       if (rest) draft.steps.push(rest);
       continue;
@@ -551,13 +570,13 @@ export function parseLabeledLearningNotes(source: string): Extract<WorksheetSect
     }
     if (key === 'table') {
       flush();
-      draft = { kind: 'table', heading: rest, columns: [], rows: [] };
+      draft = { kind: 'table', heading: rest, subheading: '', columns: [], rows: [] };
       continue;
     }
     if (key === 'columns' || key === 'headings') {
       if (draft?.kind !== 'table') {
         flush();
-        draft = { kind: 'table', heading: '', columns: [], rows: [] };
+        draft = { kind: 'table', heading: '', subheading: '', columns: [], rows: [] };
       }
       draft.columns = splitCells(rest);
       continue;
@@ -565,7 +584,7 @@ export function parseLabeledLearningNotes(source: string): Extract<WorksheetSect
     if (key === 'row') {
       if (draft?.kind !== 'table') {
         flush();
-        draft = { kind: 'table', heading: '', columns: [], rows: [] };
+        draft = { kind: 'table', heading: '', subheading: '', columns: [], rows: [] };
       }
       draft.rows.push(splitCells(rest));
       continue;

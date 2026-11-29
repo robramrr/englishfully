@@ -39,9 +39,9 @@ Return JSON only:
 Use only these block types, and omit any block you do not need:
 - {"type":"introduction","text":""}
 - {"type":"concept","heading":"","explanation":"","example":""}
-- {"type":"steps","heading":"","steps":["",""]}
+- {"type":"steps","heading":"","subheading":"","steps":["",""]}
 - {"type":"example_answer","heading":"Example answer","answer":"the full answer as one paragraph","showParagraph":true,"parts":[{"label":"Main idea","text":"","note":"why this part matters"}]}
-- {"type":"table","heading":"","columns":["",""],"rows":[["",""]]}
+- {"type":"table","heading":"","subheading":"","columns":["",""],"rows":[["",""]]}
 - {"type":"takeaway","heading":"Key takeaway","text":""}
 - {"type":"versus","heading":"","leftLabel":"","leftText":"","rightLabel":"","rightText":""}
 - {"type":"practice","heading":"Practice","items":[{"prompt":"","answer":""}]}
@@ -54,6 +54,7 @@ Layout rules:
 - Example-answer parts are optional highlights of the same answer, such as Main idea, Example / details, and Opinion / feeling. The answer field is the continuous paragraph.
 - A takeaway heading is the short label, usually "Key takeaway". Change it only when the source uses another name, such as Reminder.
 - Tables are for phrases, vocabulary, rules, or examples. Use short cells.
+- A steps or table subheading is one short line under that heading. Leave it empty when the heading is enough.
 - Practice answers are for the teacher key. Leave practice out when the source is only an explanation.`,
       },
       { role: 'user', content: source },
