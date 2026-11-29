@@ -19,6 +19,7 @@ import {
   saveWorksheet,
   type SavedWorksheetSummary,
 } from '@/lib/worksheets/storage';
+import { emptyLearningNotesSection } from '@/lib/worksheets/learningNotes';
 import { emptyQuestionSentenceItem } from '@/lib/worksheets/questionSentence';
 import {
   defaultHeaderVisibility,
@@ -99,6 +100,9 @@ export default function WorksheetBuilder() {
   const [roleplay, setRoleplay] = useState<RoleplaySettings>(() => emptyRoleplaySettings('A2'));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notesSource, setNotesSource] = useState('');
+  const [notesLoading, setNotesLoading] = useState(false);
+  const [notesError, setNotesError] = useState('');
   const [savedId, setSavedId] = useState<string | null>(null);
   const [library, setLibrary] = useState<SavedWorksheetSummary[]>([]);
   const [saveNote, setSaveNote] = useState('');
@@ -312,7 +316,11 @@ export default function WorksheetBuilder() {
       if (!response.ok) {
         throw new Error(data.error || 'Failed to create the worksheet');
       }
-      setSections(Array.isArray(data.sections) ? data.sections : []);
+      const generated = Array.isArray(data.sections) ? data.sections : [];
+      setSections((current) => [
+        ...generated,
+        ...current.filter((section) => section.type === 'learning_notes'),
+      ]);
       setSavedId(null);
       setSaveNote('');
       setHeader((current) => ({
@@ -326,6 +334,54 @@ export default function WorksheetBuilder() {
       setError(err instanceof Error ? err.message : 'Failed to create the worksheet');
     } finally {
       setLoading(false);
+    }
+  }
+
+  function handleAddBlankNotes() {
+    setNotesError('');
+    setSections((current) => [...current, emptyLearningNotesSection()]);
+    requestAnimationFrame(() => {
+      previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  async function handleOrganizeNotes() {
+    setNotesError('');
+    if (notesSource.trim().length < 3) {
+      setNotesError('Paste what the handout is about first.');
+      return;
+    }
+    setNotesLoading(true);
+    try {
+      const response = await fetch('/api/worksheets/learning-notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: notesSource, level }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to organize the handout');
+      }
+      const section = data.section as WorksheetSection;
+      if (!section || section.type !== 'learning_notes') {
+        throw new Error('The handout came back empty. Try again with a clearer topic.');
+      }
+      setSections((current) => [...current, section]);
+      setSavedId(null);
+      setSaveNote('');
+      if (section.title.trim()) {
+        setHeader((current) => ({
+          ...current,
+          title: current.title.trim() || section.title.trim(),
+        }));
+      }
+      requestAnimationFrame(() => {
+        previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } catch (err) {
+      setNotesError(err instanceof Error ? err.message : 'Failed to organize the handout');
+    } finally {
+      setNotesLoading(false);
     }
   }
 
@@ -805,6 +861,42 @@ export default function WorksheetBuilder() {
               {loading ? 'Creating worksheet…' : 'Create with AI'}
             </span>
           </ComicButton>
+        </ComicCard>
+
+        <ComicCard className="worksheet-step-flat space-y-4">
+          <ComicTitle level={3} className="comic-title-no-shadow text-[var(--comic-secondary)]">
+            Learning notes
+          </ComicTitle>
+          <ComicText className="font-bold text-[var(--comic-dark)]">
+            Paste what the handout is about. AI lays it out as notes you can edit, or label the paste
+            yourself with lines such as Title:, Introduction:, and Concept:.
+          </ComicText>
+          <label className="block space-y-1">
+            <span className="text-sm font-black">What is the handout about?</span>
+            <textarea
+              value={notesSource}
+              onChange={(event) => setNotesSource(event.target.value)}
+              rows={8}
+              className="comic-textarea min-h-[10rem] w-full"
+              placeholder={'Title: Descriptive language\nIntroduction: Students learn how to describe a place.\nConcept: Adjectives\nExplanation: Adjectives describe nouns.\nExample: a bright, noisy market'}
+            />
+          </label>
+          {notesError ? (
+            <ComicText className="font-bold text-[var(--comic-danger)]">{notesError}</ComicText>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <ComicButton
+              type="button"
+              variant="primary"
+              disabled={notesLoading}
+              onClick={() => void handleOrganizeNotes()}
+            >
+              {notesLoading ? 'Organizing handout…' : 'Organize handout'}
+            </ComicButton>
+            <ComicButton type="button" variant="secondary" onClick={handleAddBlankNotes}>
+              Add blank notes
+            </ComicButton>
+          </div>
         </ComicCard>
       </div>
 

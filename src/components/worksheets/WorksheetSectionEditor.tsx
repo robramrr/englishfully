@@ -17,6 +17,7 @@ import {
   wordIndexesTouching,
   wordTokens,
 } from '@/lib/worksheets/questionSentence';
+import LearningNotesEditor from './LearningNotesEditor';
 import { RoleplaySectionEditor } from './RoleplayControls';
 import {
   exerciseLabel,
@@ -255,8 +256,8 @@ function SectionFrame({
           <input
             value={section.title}
             onChange={(event) => onChange({ ...section, title: event.target.value })}
-            placeholder={exerciseLabel(section.type)}
-            aria-label="Exercise name"
+            placeholder={section.type === 'learning_notes' ? 'Title' : exerciseLabel(section.type)}
+            aria-label={section.type === 'learning_notes' ? 'Notes title' : 'Exercise name'}
             className="comic-input min-w-0 flex-1"
           />
         </label>
@@ -292,7 +293,13 @@ function SectionFrame({
         label="Directions"
         value={section.instructions}
         onChange={(instructions) => onChange({ ...section, instructions })}
-        placeholder={section.type === 'matching' ? 'Write the letter in each box.' : 'Optional'}
+        placeholder={
+          section.type === 'learning_notes'
+            ? 'Optional line under the title'
+            : section.type === 'matching'
+              ? 'Write the letter in each box.'
+              : 'Optional'
+        }
       />
       {children}
     </section>
@@ -567,10 +574,10 @@ export default function WorksheetSectionEditor({
   return (
     <ComicCard className="space-y-4">
       <ComicTitle level={3} className="comic-title-no-shadow text-[var(--comic-secondary)]">
-        Edit the exercises
+        Edit the worksheet
       </ComicTitle>
       <ComicText className="font-bold text-[var(--comic-dark)]">
-        Change, reorder, add, or remove any exercise or question. The sheet below updates as you type.
+        Change, reorder, add, or remove any section. The sheet below updates as you type.
         For matching, paste an image link on the prompt, the answer, or both.
       </ComicText>
       {crosswordNote ? (
@@ -578,6 +585,25 @@ export default function WorksheetSectionEditor({
       ) : null}
       <div className="space-y-4">
         {sections.map((section, index) => {
+          if (section.type === 'learning_notes') {
+            return (
+              <SectionFrame
+                key={`notes-${index}`}
+                index={index}
+                section={section}
+                onChange={(next) => update(index, next)}
+                onMove={(direction) => moveSection(index, direction)}
+                onRemove={() => dropSection(index)}
+                canMoveUp={index > 0}
+                canMoveDown={index < sections.length - 1}
+              >
+                <LearningNotesEditor
+                  section={section}
+                  onChange={(next) => update(index, next)}
+                />
+              </SectionFrame>
+            );
+          }
           if (section.type === 'guided_roleplay') {
             return (
               <SectionFrame

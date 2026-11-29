@@ -16,7 +16,10 @@ import VocabDeckLinkSelect from './VocabDeckLinkSelect';
 import AnagramActivityLinkSelect from './AnagramActivityLinkSelect';
 import VocabBingoLinkSelect from './VocabBingoLinkSelect';
 import { FillBlankEditor } from './PresentationFillBlank';
-import SentenceContestLinkSelect from './SentenceContestLinkSelect';
+import {
+  SentenceContestManageLink,
+  useSentenceContestActivities,
+} from './SentenceContestLinkSelect';
 import { ListenQuestionEditor } from './PresentationListenQuestions';
 import { GrammarLiveTextBox } from './GrammarHighlight';
 import { PieTimerEditor } from './PresentationPieTimer';
@@ -129,6 +132,8 @@ export default function PresentationEditor({ presentationId }: PresentationEdito
   const [newDescribeWord, setNewDescribeWord] = useState('');
   const [newDescribeMatches, setNewDescribeMatches] = useState(true);
   const [gamePick, setGamePick] = useState<SlideGamePick>('none');
+  const { activities: sentenceContests, reload: reloadSentenceContests } =
+    useSentenceContestActivities();
 
   useEffect(() => {
     let cancelled = false;
@@ -1713,18 +1718,50 @@ export default function PresentationEditor({ presentationId }: PresentationEdito
                       value={
                         selected.layout === 'listen_question' && gamePick === 'quiz'
                           ? 'none'
-                          : gamePick
+                          : gamePick === 'sentence_contest'
+                            ? selected.sentenceContestActivityId.trim()
+                              ? `sentence_contest:${selected.sentenceContestActivityId.trim()}`
+                              : 'sentence_contest'
+                            : gamePick
                       }
-                      onChange={(event) => setGamePick(event.target.value as SlideGamePick)}
+                      onFocus={() => {
+                        void reloadSentenceContests();
+                      }}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        if (value === 'sentence_contest' || value.startsWith('sentence_contest:')) {
+                          const sentenceContestActivityId = value.startsWith('sentence_contest:')
+                            ? value.slice('sentence_contest:'.length)
+                            : '';
+                          setGamePick('sentence_contest');
+                          setDeck((prev) =>
+                            updateSlide(prev, selected.id, { sentenceContestActivityId })
+                          );
+                          return;
+                        }
+                        setGamePick(value as SlideGamePick);
+                      }}
                     >
                       <option value="none">None</option>
                       <option value="anagram">
                         Anagram{selected.anagramActivityId.trim() ? ' · on this slide' : ''}
                       </option>
-                      <option value="sentence_contest">
-                        Sentence contest
-                        {selected.sentenceContestActivityId.trim() ? ' · on this slide' : ''}
-                      </option>
+                      {sentenceContests.length === 0 && !selected.sentenceContestActivityId.trim() ? (
+                        <option value="sentence_contest">Sentence contest</option>
+                      ) : null}
+                      {selected.sentenceContestActivityId.trim() &&
+                      !sentenceContests.some(
+                        (activity) => activity.id === selected.sentenceContestActivityId.trim()
+                      ) ? (
+                        <option value={`sentence_contest:${selected.sentenceContestActivityId.trim()}`}>
+                          Sentence contest · Linked activity
+                        </option>
+                      ) : null}
+                      {sentenceContests.map((activity) => (
+                        <option key={activity.id} value={`sentence_contest:${activity.id}`}>
+                          Sentence contest · {activity.title || activity.prompt || 'Untitled'}
+                        </option>
+                      ))}
                       <option value="bingo">
                         Vocabulary Bingo
                         {selected.bingoActivityId.trim() ? ' · on this slide' : ''}
@@ -1737,22 +1774,15 @@ export default function PresentationEditor({ presentationId }: PresentationEdito
                     </select>
                   </label>
 
+                  {gamePick === 'sentence_contest' ? (
+                    <SentenceContestManageLink hasActivities={sentenceContests.length > 0} />
+                  ) : null}
+
                   {gamePick === 'anagram' ? (
                     <AnagramActivityLinkSelect
                       value={selected.anagramActivityId}
                       onChange={(anagramActivityId) =>
                         setDeck((prev) => updateSlide(prev, selected.id, { anagramActivityId }))
-                      }
-                    />
-                  ) : null}
-
-                  {gamePick === 'sentence_contest' ? (
-                    <SentenceContestLinkSelect
-                      value={selected.sentenceContestActivityId}
-                      onChange={(sentenceContestActivityId) =>
-                        setDeck((prev) =>
-                          updateSlide(prev, selected.id, { sentenceContestActivityId })
-                        )
                       }
                     />
                   ) : null}

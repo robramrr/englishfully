@@ -267,6 +267,35 @@ interface SectionBase {
   includeInPrint?: boolean;
 }
 
+export interface LearningNoteExamplePart {
+  id: string;
+  label: string;
+  text: string;
+  note: string;
+}
+
+export interface LearningNotePracticeItem {
+  id: string;
+  prompt: string;
+  answer: string;
+}
+
+export type LearningNoteBlock =
+  | { id: string; type: 'introduction'; text: string }
+  | { id: string; type: 'concept'; heading: string; explanation: string; example: string }
+  | { id: string; type: 'steps'; heading: string; steps: string[] }
+  | {
+      id: string;
+      type: 'example_answer';
+      heading: string;
+      answer: string;
+      showParagraph: boolean;
+      parts: LearningNoteExamplePart[];
+    }
+  | { id: string; type: 'table'; heading: string; columns: string[]; rows: string[][] }
+  | { id: string; type: 'takeaway'; text: string }
+  | { id: string; type: 'practice'; heading: string; items: LearningNotePracticeItem[] };
+
 export type WorksheetSection =
   | (SectionBase & {
       type: 'fill_blank';
@@ -318,6 +347,10 @@ export type WorksheetSection =
       wordUse: RoleplayWordUse;
       banks: RoleplayBank[];
       lines: RoleplayLine[];
+    })
+  | (SectionBase & {
+      type: 'learning_notes';
+      blocks: LearningNoteBlock[];
     });
 
 /** One printable worksheet. Pass this to WorksheetTemplate to reuse the paper. */

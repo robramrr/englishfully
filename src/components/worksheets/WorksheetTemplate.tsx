@@ -148,6 +148,7 @@ function BlankSentence({ sentence, blanks }: { sentence: string; blanks: [number
 }
 
 function sectionHeading(section: WorksheetSection): string {
+  if (section.type === 'learning_notes') return section.title.trim() || 'Learning notes';
   return section.title.trim() || exerciseLabel(section.type);
 }
 
@@ -193,7 +194,129 @@ function SectionBlock({
   );
 }
 
+function LearningNotesBody({
+  section,
+}: {
+  section: Extract<WorksheetSection, { type: 'learning_notes' }>;
+}) {
+  return (
+    <div className="ln-sheet">
+      {section.blocks.map((block) => {
+        if (block.type === 'introduction') {
+          if (!block.text.trim()) return null;
+          return (
+            <p key={block.id} className="ln-copy ln-intro">
+              {block.text}
+            </p>
+          );
+        }
+        if (block.type === 'concept') {
+          if (!block.heading.trim() && !block.explanation.trim() && !block.example.trim()) return null;
+          return (
+            <div key={block.id} className="ln-block">
+              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+              {block.explanation.trim() ? <p className="ln-copy">{block.explanation}</p> : null}
+              {block.example.trim() ? (
+                <p className="ln-example">
+                  <span className="ln-kicker">Example</span> {block.example}
+                </p>
+              ) : null}
+            </div>
+          );
+        }
+        if (block.type === 'steps') {
+          const steps = block.steps.map((step) => step.trim()).filter(Boolean);
+          if (!steps.length) return null;
+          return (
+            <div key={block.id} className="ln-block">
+              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+              <ol className="ln-steps">
+                {steps.map((step, index) => (
+                  <li key={`${block.id}-${index}`}>{step}</li>
+                ))}
+              </ol>
+            </div>
+          );
+        }
+        if (block.type === 'example_answer') {
+          const parts = block.parts.filter((part) => part.text.trim() || part.note.trim() || part.label.trim());
+          if (!block.answer.trim() && parts.length === 0) return null;
+          return (
+            <div key={block.id} className="ln-block">
+              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+              {block.showParagraph && block.answer.trim() ? <p className="ln-copy ln-answer">{block.answer}</p> : null}
+              {parts.map((part) => (
+                <div key={part.id} className="ln-part">
+                  {part.label.trim() ? <p className="ln-part-label">{part.label.trim()}</p> : null}
+                  {part.text.trim() ? <p className="ln-copy">{part.text}</p> : null}
+                  {part.note.trim() ? <p className="ln-note">{part.note}</p> : null}
+                </div>
+              ))}
+            </div>
+          );
+        }
+        if (block.type === 'table') {
+          const columns = block.columns.map((column) => column.trim());
+          const rows = block.rows.filter((row) => row.some((cell) => cell.trim()));
+          if (!columns.some(Boolean) && rows.length === 0) return null;
+          return (
+            <div key={block.id} className="ln-block">
+              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+              <table className="ln-table">
+                {columns.some(Boolean) ? (
+                  <thead>
+                    <tr>
+                      {block.columns.map((column, index) => (
+                        <th key={`${block.id}-h-${index}`}>{column.trim() || `Column ${index + 1}`}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                ) : null}
+                <tbody>
+                  {rows.map((row, rowIndex) => (
+                    <tr key={`${block.id}-r-${rowIndex}`}>
+                      {block.columns.map((_, columnIndex) => (
+                        <td key={`${block.id}-${rowIndex}-${columnIndex}`}>{row[columnIndex] || ''}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+        if (block.type === 'takeaway') {
+          if (!block.text.trim()) return null;
+          return (
+            <p key={block.id} className="ln-takeaway">
+              <span className="ln-kicker">Key takeaway</span> {block.text}
+            </p>
+          );
+        }
+        const prompts = block.items.filter((item) => item.prompt.trim());
+        if (!prompts.length) return null;
+        return (
+          <div key={block.id} className="ln-block">
+            {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+            <ol className="worksheet-list">
+              {prompts.map((item, index) => (
+                <ItemNumber key={item.id} index={index}>
+                  <p>{item.prompt}</p>
+                  <span className="worksheet-write-line" />
+                </ItemNumber>
+              ))}
+            </ol>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function SectionBody({ section }: { section: WorksheetSection }) {
+  if (section.type === 'learning_notes') {
+    return <LearningNotesBody section={section} />;
+  }
   if (section.type === 'fill_blank') {
     return (
       <>
@@ -417,6 +540,13 @@ function answerLines(section: WorksheetSection): string[] {
   if (section.type === 'guided_roleplay') {
     return section.lines.map((line) => roleplayAnswerLine(line));
   }
+  if (section.type === 'learning_notes') {
+    return section.blocks.flatMap((block) =>
+      block.type === 'practice'
+        ? block.items.map((item) => item.answer.trim()).filter(Boolean)
+        : []
+    );
+  }
   if (section.type === 'crossword') {
     return [...section.entries]
       .sort((a, b) => a.number - b.number || (a.direction === 'across' ? -1 : 1))
@@ -538,11 +668,16 @@ function CrosswordBlock({
 }
 
 function AnswerKey({ sections }: { sections: WorksheetSection[] }) {
+  const hasKey = sections.some(
+    (section) => section.type !== 'learning_notes' || answerLines(section).length > 0
+  );
+  if (!hasKey) return null;
   return (
     <article className="worksheet-sheet worksheet-answer-key">
       <p className="worksheet-kicker">Teacher copy</p>
       <h1 className="worksheet-title">Answer key</h1>
-      {sections.map((section, sectionIndex) => (
+      {sections.map((section, sectionIndex) =>
+        section.type === 'learning_notes' && answerLines(section).length === 0 ? null : (
         <section
           key={`${section.type}-${sectionIndex}`}
           className={
@@ -1017,6 +1152,113 @@ const SHEET_CSS = `
 .worksheet-key-list li {
   margin: 0.2rem 0;
   font-weight: 600;
+}
+.ln-sheet {
+  margin-top: 0.15rem;
+}
+.ln-intro {
+  margin: 0 0 0.15rem;
+}
+.ln-block {
+  margin-top: 0.65rem;
+}
+.ln-heading {
+  margin: 0 0 0.15rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--brand-navy);
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.ln-copy {
+  margin: 0;
+  font-weight: 500;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.ln-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand-red);
+}
+.ln-example {
+  margin: 0.25rem 0 0;
+  padding-left: 0.55rem;
+  border-left: 3px solid var(--brand-red);
+}
+.ln-answer {
+  margin-bottom: 0.35rem;
+}
+.ln-part {
+  margin-top: 0.35rem;
+  padding: 0.15rem 0.45rem;
+  border-left: 3px solid var(--brand-navy);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.ln-part-label {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand-red);
+}
+.ln-note {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #3d4a63;
+}
+.ln-steps {
+  margin: 0.15rem 0 0;
+  padding-left: 1.15rem;
+}
+.ln-steps li {
+  margin: 0.12rem 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.ln-table {
+  width: 100%;
+  margin-top: 0.2rem;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.ln-table th,
+.ln-table td {
+  border: 1px solid var(--brand-navy);
+  padding: 0.18rem 0.4rem;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.ln-table th {
+  background: var(--brand-navy);
+  color: white;
+  font-weight: 700;
+  font-size: 0.78rem;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.ln-table tr,
+.ln-table thead {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.ln-takeaway {
+  margin: 0.7rem 0 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--brand-navy);
+  background: #f4f7fb;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 @media (max-width: 640px) {
   .worksheet-choices,

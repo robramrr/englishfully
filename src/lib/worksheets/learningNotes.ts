@@ -1,0 +1,483 @@
+import type {
+  LearningNoteBlock,
+  LearningNoteExamplePart,
+  LearningNotePracticeItem,
+  WorksheetSection,
+} from './types';
+
+let noteSeq = 0;
+
+export function createLearningNoteId(): string {
+  noteSeq += 1;
+  return `ln_${noteSeq.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function text(value: unknown, max = 1200): string {
+  return String(value ?? '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, max);
+}
+
+function oneLine(value: unknown, max = 160): string {
+  return text(value, max).replace(/\s+/g, ' ').trim();
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function asList(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+export function emptyIntroduction(): LearningNoteBlock {
+  return { id: createLearningNoteId(), type: 'introduction', text: '' };
+}
+
+export function emptyConcept(): LearningNoteBlock {
+  return { id: createLearningNoteId(), type: 'concept', heading: '', explanation: '', example: '' };
+}
+
+export function emptySteps(): LearningNoteBlock {
+  return { id: createLearningNoteId(), type: 'steps', heading: '', steps: ['', ''] };
+}
+
+export function emptyExampleAnswer(): LearningNoteBlock {
+  return {
+    id: createLearningNoteId(),
+    type: 'example_answer',
+    heading: 'Example answer',
+    answer: '',
+    showParagraph: true,
+    parts: [
+      { id: createLearningNoteId(), label: 'Main idea', text: '', note: '' },
+      { id: createLearningNoteId(), label: 'Example / details', text: '', note: '' },
+      { id: createLearningNoteId(), label: 'Opinion / feeling', text: '', note: '' },
+    ],
+  };
+}
+
+export function emptyTable(): LearningNoteBlock {
+  return {
+    id: createLearningNoteId(),
+    type: 'table',
+    heading: '',
+    columns: ['', ''],
+    rows: [
+      ['', ''],
+      ['', ''],
+    ],
+  };
+}
+
+export function emptyTakeaway(): LearningNoteBlock {
+  return { id: createLearningNoteId(), type: 'takeaway', text: '' };
+}
+
+export function emptyPractice(): LearningNoteBlock {
+  return {
+    id: createLearningNoteId(),
+    type: 'practice',
+    heading: 'Practice',
+    items: [{ id: createLearningNoteId(), prompt: '', answer: '' }],
+  };
+}
+
+export function emptyLearningNotesSection(): Extract<WorksheetSection, { type: 'learning_notes' }> {
+  return {
+    type: 'learning_notes',
+    title: '',
+    instructions: '',
+    includeInPrint: true,
+    blocks: [],
+  };
+}
+
+function part(raw: unknown): LearningNoteExamplePart | null {
+  if (typeof raw === 'string') {
+    const label = oneLine(raw, 80);
+    return label ? { id: createLearningNoteId(), label, text: '', note: '' } : null;
+  }
+  const record = asRecord(raw);
+  if (!record) return null;
+  const label = oneLine(record.label ?? record.name ?? record.heading, 80);
+  const body = text(record.text ?? record.answer ?? record.content, 800);
+  const note = oneLine(record.note ?? record.explanation ?? record.why, 240);
+  if (!label && !body && !note) return null;
+  return { id: createLearningNoteId(), label, text: body, note };
+}
+
+function practiceItem(raw: unknown): LearningNotePracticeItem | null {
+  if (typeof raw === 'string') {
+    const prompt = text(raw, 400);
+    return prompt ? { id: createLearningNoteId(), prompt, answer: '' } : null;
+  }
+  const record = asRecord(raw);
+  if (!record) return null;
+  const prompt = text(record.prompt ?? record.question ?? record.text, 400);
+  const answer = text(record.answer ?? record.key, 400);
+  if (!prompt && !answer) return null;
+  return { id: createLearningNoteId(), prompt, answer };
+}
+
+function blockHasContent(block: LearningNoteBlock): boolean {
+  if (block.type === 'introduction' || block.type === 'takeaway') return Boolean(block.text.trim());
+  if (block.type === 'concept') {
+    return Boolean(block.heading.trim() || block.explanation.trim() || block.example.trim());
+  }
+  if (block.type === 'steps') return block.steps.some((step) => step.trim());
+  if (block.type === 'example_answer') {
+    return Boolean(block.answer.trim() || block.parts.some((item) => item.text.trim() || item.note.trim()));
+  }
+  if (block.type === 'table') {
+    return block.rows.some((row) => row.some((cell) => cell.trim())) || block.columns.some((column) => column.trim());
+  }
+  return block.items.some((item) => item.prompt.trim() || item.answer.trim());
+}
+
+export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const type = oneLine(record.type ?? record.kind, 40).toLowerCase().replace(/[\s-]+/g, '_');
+  if (type === 'introduction' || type === 'intro') {
+    const body = text(record.text ?? record.body ?? record.content, 1600);
+    return body ? { id: createLearningNoteId(), type: 'introduction', text: body } : null;
+  }
+  if (type === 'concept' || type === 'section') {
+    const block: LearningNoteBlock = {
+      id: createLearningNoteId(),
+      type: 'concept',
+      heading: oneLine(record.heading ?? record.title, 120),
+      explanation: text(record.explanation ?? record.text ?? record.body, 1600),
+      example: text(record.example, 800),
+    };
+    return blockHasContent(block) ? block : null;
+  }
+  if (type === 'steps' || type === 'step_by_step' || type === 'guide') {
+    const steps = asList(record.steps ?? record.items)
+      .map((step) => oneLine(typeof step === 'string' ? step : asRecord(step)?.text, 300))
+      .filter(Boolean)
+      .slice(0, 12);
+    if (!steps.length) return null;
+    return {
+      id: createLearningNoteId(),
+      type: 'steps',
+      heading: oneLine(record.heading ?? record.title, 120),
+      steps,
+    };
+  }
+  if (type === 'example_answer' || type === 'example' || type === 'model_answer') {
+    const parts = asList(record.parts ?? record.sections).map(part).filter((item): item is LearningNoteExamplePart => Boolean(item)).slice(0, 8);
+    const block: LearningNoteBlock = {
+      id: createLearningNoteId(),
+      type: 'example_answer',
+      heading: oneLine(record.heading ?? record.title, 120) || 'Example answer',
+      answer: text(record.answer ?? record.paragraph ?? record.text, 2000),
+      showParagraph: record.showParagraph !== false && record.show_paragraph !== false,
+      parts,
+    };
+    return blockHasContent(block) ? block : null;
+  }
+  if (type === 'table' || type === 'reference' || type === 'reference_table') {
+    const columns = asList(record.columns ?? record.headings)
+      .map((column) => oneLine(column, 80))
+      .slice(0, 6);
+    const width = Math.max(columns.length, 1);
+    const rows = asList(record.rows)
+      .map((row) => {
+        const cells = Array.isArray(row)
+          ? row
+          : asList(asRecord(row)?.cells ?? asRecord(row)?.values);
+        return Array.from({ length: width }, (_, index) => oneLine(cells[index], 240));
+      })
+      .filter((row) => row.some((cell) => cell.trim()))
+      .slice(0, 16);
+    if (!columns.some((column) => column.trim()) && rows.length === 0) return null;
+    const safeColumns = columns.length ? columns : rows[0]?.map((_, index) => `Column ${index + 1}`) || ['', ''];
+    return {
+      id: createLearningNoteId(),
+      type: 'table',
+      heading: oneLine(record.heading ?? record.title, 120),
+      columns: safeColumns,
+      rows: rows.map((row) => Array.from({ length: safeColumns.length }, (_, index) => row[index] || '')),
+    };
+  }
+  if (type === 'takeaway' || type === 'key_takeaway' || type === 'remember') {
+    const body = text(record.text ?? record.body ?? record.content, 600);
+    return body ? { id: createLearningNoteId(), type: 'takeaway', text: body } : null;
+  }
+  if (type === 'practice' || type === 'questions') {
+    const items = asList(record.items ?? record.questions)
+      .map(practiceItem)
+      .filter((item): item is LearningNotePracticeItem => Boolean(item))
+      .slice(0, 12);
+    if (!items.length) return null;
+    return {
+      id: createLearningNoteId(),
+      type: 'practice',
+      heading: oneLine(record.heading ?? record.title, 120) || 'Practice',
+      items,
+    };
+  }
+  return null;
+}
+
+export function normalizeLearningNotes(raw: unknown): Extract<WorksheetSection, { type: 'learning_notes' }> {
+  const record = asRecord(raw) ?? {};
+  const blocks = asList(record.blocks ?? record.elements ?? record.sections)
+    .map(normalizeLearningNoteBlock)
+    .filter((block): block is LearningNoteBlock => Boolean(block))
+    .slice(0, 24);
+  return {
+    type: 'learning_notes',
+    title: oneLine(record.title, 120),
+    instructions: oneLine(record.instructions ?? record.introduction_line, 220),
+    includeInPrint: record.includeInPrint !== false,
+    blocks,
+  };
+}
+
+const LABEL =
+  /^(title|introduction|intro|concept|heading|explanation|example|steps|step-by-step|step by step|step|example answer|model answer|table|columns|headings|row|key takeaway|takeaway|practice|part|note)\s*:\s*(.*)$/i;
+
+function labelKey(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, ' ');
+}
+
+type Draft =
+  | { kind: 'introduction'; text: string[] }
+  | { kind: 'concept'; heading: string; explanation: string[]; example: string[] }
+  | { kind: 'steps'; heading: string; steps: string[] }
+  | { kind: 'example_answer'; heading: string; answer: string[]; parts: { label: string; text: string; note: string }[] }
+  | { kind: 'table'; heading: string; columns: string[]; rows: string[][] }
+  | { kind: 'takeaway'; text: string[] }
+  | { kind: 'practice'; heading: string; items: string[] };
+
+function splitCells(value: string): string[] {
+  return value
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim())
+    .filter((_, index, cells) => cells.length > 1 || cellLooksFilled(cells[0] || ''));
+}
+
+function cellLooksFilled(value: string): boolean {
+  return Boolean(value.trim());
+}
+
+/** True when the paste already names handout elements, such as "Title:" or "Introduction:". */
+export function looksLikeLabeledNotes(source: string): boolean {
+  const keys = new Set<string>();
+  for (const line of source.split('\n')) {
+    const match = line.trim().match(LABEL);
+    if (!match) continue;
+    keys.add(labelKey(match[1]));
+  }
+  return keys.has('title') || keys.has('introduction') || keys.has('intro') || keys.size >= 2;
+}
+
+function draftToBlock(draft: Draft): LearningNoteBlock | null {
+  if (draft.kind === 'introduction') {
+    return normalizeLearningNoteBlock({ type: 'introduction', text: draft.text.join('\n') });
+  }
+  if (draft.kind === 'concept') {
+    return normalizeLearningNoteBlock({
+      type: 'concept',
+      heading: draft.heading,
+      explanation: draft.explanation.join('\n'),
+      example: draft.example.join('\n'),
+    });
+  }
+  if (draft.kind === 'steps') {
+    return normalizeLearningNoteBlock({ type: 'steps', heading: draft.heading, steps: draft.steps });
+  }
+  if (draft.kind === 'example_answer') {
+    return normalizeLearningNoteBlock({
+      type: 'example_answer',
+      heading: draft.heading,
+      answer: draft.answer.join('\n'),
+      showParagraph: true,
+      parts: draft.parts,
+    });
+  }
+  if (draft.kind === 'table') {
+    return normalizeLearningNoteBlock({
+      type: 'table',
+      heading: draft.heading,
+      columns: draft.columns,
+      rows: draft.rows,
+    });
+  }
+  if (draft.kind === 'takeaway') {
+    return normalizeLearningNoteBlock({ type: 'takeaway', text: draft.text.join('\n') });
+  }
+  const prompts = draft.items.map((item) => item.trim()).filter(Boolean);
+  const headingIsPrompt =
+    prompts.length === 0 && Boolean(draft.heading.trim()) && draft.heading.trim() !== 'Practice';
+  return normalizeLearningNoteBlock({
+    type: 'practice',
+    heading: headingIsPrompt ? 'Practice' : draft.heading,
+    items: (headingIsPrompt ? [draft.heading] : prompts).map((prompt) => ({ prompt })),
+  });
+}
+
+function appendLoose(draft: Draft | null, line: string) {
+  if (!draft) return;
+  if (draft.kind === 'introduction' || draft.kind === 'takeaway') draft.text.push(line);
+  else if (draft.kind === 'concept') draft.explanation.push(line);
+  else if (draft.kind === 'steps') draft.steps.push(line.replace(/^\d+[\.\)]\s*/, ''));
+  else if (draft.kind === 'example_answer') {
+    if (draft.parts.length) draft.parts[draft.parts.length - 1].text = `${draft.parts[draft.parts.length - 1].text} ${line}`.trim();
+    else draft.answer.push(line);
+  } else if (draft.kind === 'practice') {
+    draft.items.push(line.replace(/^[-*•]\s*/, '').replace(/^\d+[\.\)]\s*/, ''));
+  } else if (draft.kind === 'table' && line.includes('|')) {
+    const cells = splitCells(line);
+    if (cells.every((cell) => /^:?-{3,}:?$/.test(cell))) return;
+    if (!draft.columns.length) draft.columns = cells;
+    else draft.rows.push(cells);
+  }
+}
+
+/**
+ * Maps a paste that already names elements onto the handout.
+ * Returns null when the paste is freeform and should go to the model.
+ */
+export function parseLabeledLearningNotes(source: string): Extract<WorksheetSection, { type: 'learning_notes' }> | null {
+  if (!looksLikeLabeledNotes(source)) return null;
+  let title = '';
+  let draft: Draft | null = null;
+  const blocks: LearningNoteBlock[] = [];
+
+  function flush() {
+    if (!draft) return;
+    const block = draftToBlock(draft);
+    if (block) blocks.push(block);
+    draft = null;
+  }
+
+  for (const rawLine of source.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const match = line.match(LABEL);
+    if (!match) {
+      appendLoose(draft, line);
+      continue;
+    }
+    const key = labelKey(match[1]);
+    const rest = match[2].trim();
+    if (key === 'title') {
+      title = rest || title;
+      continue;
+    }
+    if (key === 'introduction' || key === 'intro') {
+      flush();
+      draft = { kind: 'introduction', text: rest ? [rest] : [] };
+      continue;
+    }
+    if (key === 'concept' || key === 'heading') {
+      flush();
+      draft = { kind: 'concept', heading: rest, explanation: [], example: [] };
+      continue;
+    }
+    if (key === 'explanation') {
+      if (draft?.kind !== 'concept') {
+        flush();
+        draft = { kind: 'concept', heading: '', explanation: [], example: [] };
+      }
+      if (rest) draft.explanation.push(rest);
+      continue;
+    }
+    if (key === 'example') {
+      if (draft?.kind === 'concept') {
+        if (rest) draft.example.push(rest);
+      } else {
+        flush();
+        draft = { kind: 'concept', heading: '', explanation: [], example: rest ? [rest] : [] };
+      }
+      continue;
+    }
+    if (key === 'steps' || key === 'step-by-step' || key === 'step by step') {
+      flush();
+      draft = { kind: 'steps', heading: rest, steps: [] };
+      continue;
+    }
+    if (key === 'step') {
+      if (draft?.kind !== 'steps') {
+        flush();
+        draft = { kind: 'steps', heading: '', steps: [] };
+      }
+      if (rest) draft.steps.push(rest);
+      continue;
+    }
+    if (key === 'example answer' || key === 'model answer') {
+      flush();
+      draft = {
+        kind: 'example_answer',
+        heading: 'Example answer',
+        answer: rest ? [rest] : [],
+        parts: [],
+      };
+      continue;
+    }
+    if (key === 'part') {
+      if (draft?.kind !== 'example_answer') {
+        flush();
+        draft = { kind: 'example_answer', heading: 'Example answer', answer: [], parts: [] };
+      }
+      const split = rest.split(/\s*[|—–]\s*/);
+      draft.parts.push({
+        label: split[0]?.trim() || 'Part',
+        text: split.slice(1).join(' ').trim(),
+        note: '',
+      });
+      continue;
+    }
+    if (key === 'note') {
+      if (draft?.kind === 'example_answer' && draft.parts.length) {
+        draft.parts[draft.parts.length - 1].note = rest;
+      }
+      continue;
+    }
+    if (key === 'table') {
+      flush();
+      draft = { kind: 'table', heading: rest, columns: [], rows: [] };
+      continue;
+    }
+    if (key === 'columns' || key === 'headings') {
+      if (draft?.kind !== 'table') {
+        flush();
+        draft = { kind: 'table', heading: '', columns: [], rows: [] };
+      }
+      draft.columns = splitCells(rest);
+      continue;
+    }
+    if (key === 'row') {
+      if (draft?.kind !== 'table') {
+        flush();
+        draft = { kind: 'table', heading: '', columns: [], rows: [] };
+      }
+      draft.rows.push(splitCells(rest));
+      continue;
+    }
+    if (key === 'key takeaway' || key === 'takeaway') {
+      flush();
+      draft = { kind: 'takeaway', text: rest ? [rest] : [] };
+      continue;
+    }
+    if (key === 'practice') {
+      flush();
+      draft = { kind: 'practice', heading: rest || 'Practice', items: [] };
+    }
+  }
+  flush();
+  if (!title && blocks.length === 0) return null;
+  return normalizeLearningNotes({ title, blocks });
+}

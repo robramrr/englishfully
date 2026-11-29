@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import ComicText from '../ComicText';
-import EditorInfo from './EditorInfo';
 import type { SentenceContestListItem } from '@/lib/sentence-contest/types';
 
 let cachedActivities: SentenceContestListItem[] | null = null;
@@ -26,13 +24,7 @@ function loadActivities(force = false): Promise<SentenceContestListItem[]> {
   return loadingActivities;
 }
 
-export default function SentenceContestLinkSelect({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (activityId: string) => void;
-}) {
+export function useSentenceContestActivities() {
   const [activities, setActivities] = useState<SentenceContestListItem[]>(
     cachedActivities || []
   );
@@ -44,38 +36,19 @@ export default function SentenceContestLinkSelect({
     void loadActivities().then(setActivities);
   }, []);
 
-  const known = activities.some((activity) => activity.id === value);
+  return {
+    activities,
+    reload: () => loadActivities(true).then(setActivities),
+  };
+}
 
+export function SentenceContestManageLink({ hasActivities }: { hasActivities: boolean }) {
   return (
-    <div className="space-y-1">
-      <label className="block space-y-1">
-        <span className="inline-flex items-center gap-2">
-          <ComicText className="text-sm font-bold">Sentence contest</ComicText>
-          <EditorInfo text="A Play button appears on the slide." />
-        </span>
-        <select
-          className="comic-input w-full font-bold"
-          value={value}
-          onFocus={() => {
-            void loadActivities(true).then(setActivities);
-          }}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          <option value="">No sentence contest</option>
-          {value && !known ? <option value={value}>Linked activity</option> : null}
-          {activities.map((activity) => (
-            <option key={activity.id} value={activity.id}>
-              {activity.title || 'Sentence contest'}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Link
-        href="/teacher-resources/sentence-contest"
-        className="text-xs font-bold text-[var(--comic-secondary)] underline"
-      >
-        {activities.length ? 'Manage activities' : 'Create an activity'}
-      </Link>
-    </div>
+    <Link
+      href="/teacher-resources/sentence-contest"
+      className="text-xs font-bold text-[var(--comic-secondary)] underline"
+    >
+      {hasActivities ? 'Manage activities' : 'Create an activity'}
+    </Link>
   );
 }
