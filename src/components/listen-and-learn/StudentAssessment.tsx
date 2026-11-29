@@ -527,7 +527,7 @@ export default function StudentAssessment({ assignmentId }: StudentAssessmentPro
                 className="max-h-64 w-full object-contain comic-border-thick rounded-lg bg-white"
               />
             ) : null}
-            <ComicText className="text-[var(--comic-dark)] font-black text-lg">
+            <ComicText className="whitespace-pre-wrap text-[var(--comic-dark)] font-black text-lg">
               {question.question_text}
             </ComicText>
             {writeIn ? (

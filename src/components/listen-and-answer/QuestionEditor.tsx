@@ -2,7 +2,6 @@
 
 import ComicButton from '../ComicButton';
 import ComicText from '../ComicText';
-import DragHandle from './DragHandle';
 import type { QuestionType, SaveQuestionPayload } from '@/lib/listen-and-answer/types';
 import { QUESTION_TYPE_LABELS, formatQuestionLabel } from '@/lib/listen-and-answer/types';
 
@@ -20,9 +19,9 @@ interface QuestionEditorProps {
   index: number;
   onChange: (clientId: string, updates: Partial<SaveQuestionPayload>) => void;
   onDelete: (clientId: string) => void;
-  onDragStart: (clientId: string) => void;
-  onDragOver: (event: React.DragEvent, clientId: string) => void;
-  onDrop: (clientId: string) => void;
+  onMove: (direction: -1 | 1) => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
 }
 
 function defaultChoicesForType(type: QuestionType): string[] {
@@ -38,9 +37,9 @@ export default function QuestionEditor({
   index,
   onChange,
   onDelete,
-  onDragStart,
-  onDragOver,
-  onDrop,
+  onMove,
+  canMoveUp,
+  canMoveDown,
 }: QuestionEditorProps) {
   const showChoices =
     question.question_type === 'multiple_choice' ||
@@ -49,16 +48,27 @@ export default function QuestionEditor({
     question.question_type === 'ordering';
 
   return (
-    <div
-      draggable
-      onDragStart={() => onDragStart(question.clientId)}
-      onDragOver={(event) => onDragOver(event, question.clientId)}
-      onDrop={() => onDrop(question.clientId)}
-      className="comic-border rounded-lg bg-white p-4 space-y-3"
-    >
+    <div className="comic-border rounded-lg bg-white p-4 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <DragHandle />
+          <ComicButton
+            type="button"
+            variant="accent"
+            size="sm"
+            disabled={!canMoveUp}
+            onClick={() => onMove(-1)}
+          >
+            ↑
+          </ComicButton>
+          <ComicButton
+            type="button"
+            variant="accent"
+            size="sm"
+            disabled={!canMoveDown}
+            onClick={() => onMove(1)}
+          >
+            ↓
+          </ComicButton>
           <ComicText className="font-bold text-[var(--comic-primary)]">
             {formatQuestionLabel(index)}
             {question.is_ai_generated ? (

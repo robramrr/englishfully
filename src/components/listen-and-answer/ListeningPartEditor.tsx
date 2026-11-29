@@ -91,27 +91,13 @@ export default function ListeningPartEditor({
     });
   }
 
-  let dragQuestionId: string | null = null;
-
-  function handleQuestionDragStart(clientId: string) {
-    dragQuestionId = clientId;
-  }
-
-  function handleQuestionDragOver(event: React.DragEvent, clientId: string) {
-    event.preventDefault();
-    if (!dragQuestionId || dragQuestionId === clientId) return;
+  function moveQuestion(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= part.questions.length) return;
     const items = [...part.questions];
-    const fromIndex = items.findIndex((q) => q.clientId === dragQuestionId);
-    const toIndex = items.findIndex((q) => q.clientId === clientId);
-    if (fromIndex < 0 || toIndex < 0) return;
-    const [moved] = items.splice(fromIndex, 1);
-    items.splice(toIndex, 0, moved);
+    const [moved] = items.splice(index, 1);
+    items.splice(target, 0, moved);
     onChange(part.clientId, { questions: items });
-  }
-
-  function handleQuestionDrop(clientId: string) {
-    handleQuestionDragOver({ preventDefault: () => {} } as React.DragEvent, clientId);
-    dragQuestionId = null;
   }
 
   async function handleGenerateTranscript() {
@@ -481,9 +467,9 @@ export default function ListeningPartEditor({
                 index={questionIndex}
                 onChange={updateQuestion}
                 onDelete={deleteQuestion}
-                onDragStart={handleQuestionDragStart}
-                onDragOver={handleQuestionDragOver}
-                onDrop={handleQuestionDrop}
+                onMove={(direction) => moveQuestion(questionIndex, direction)}
+                canMoveUp={questionIndex > 0}
+                canMoveDown={questionIndex < part.questions.length - 1}
               />
             ))}
           </div>
