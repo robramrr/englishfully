@@ -293,7 +293,16 @@ export type LearningNoteBlock =
       parts: LearningNoteExamplePart[];
     }
   | { id: string; type: 'table'; heading: string; columns: string[]; rows: string[][] }
-  | { id: string; type: 'takeaway'; text: string }
+  | { id: string; type: 'takeaway'; heading: string; text: string }
+  | {
+      id: string;
+      type: 'versus';
+      heading: string;
+      leftLabel: string;
+      leftText: string;
+      rightLabel: string;
+      rightText: string;
+    }
   | { id: string; type: 'practice'; heading: string; items: LearningNotePracticeItem[] };
 
 export type WorksheetSection =

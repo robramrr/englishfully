@@ -285,11 +285,41 @@ function LearningNotesBody({
             </div>
           );
         }
+        if (block.type === 'versus') {
+          if (
+            !block.heading.trim() &&
+            !block.leftLabel.trim() &&
+            !block.leftText.trim() &&
+            !block.rightLabel.trim() &&
+            !block.rightText.trim()
+          ) {
+            return null;
+          }
+          return (
+            <div key={block.id} className="ln-block">
+              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+              <div className="ln-versus">
+                <div className="ln-versus-side">
+                  {block.leftLabel.trim() ? <p className="ln-kicker">{block.leftLabel.trim()}</p> : null}
+                  {block.leftText.trim() ? <p className="ln-copy">{block.leftText}</p> : null}
+                </div>
+                <p className="ln-versus-mark">vs</p>
+                <div className="ln-versus-side">
+                  {block.rightLabel.trim() ? <p className="ln-kicker">{block.rightLabel.trim()}</p> : null}
+                  {block.rightText.trim() ? <p className="ln-copy">{block.rightText}</p> : null}
+                </div>
+              </div>
+            </div>
+          );
+        }
         if (block.type === 'takeaway') {
+          const label = (block.heading ?? 'Key takeaway').trim();
           if (!block.text.trim()) return null;
           return (
             <p key={block.id} className="ln-takeaway">
-              <span className="ln-kicker">Key takeaway</span> {block.text}
+              {label ? <span className="ln-kicker">{label}</span> : null}
+              {label && block.text.trim() ? ' ' : null}
+              {block.text}
             </p>
           );
         }
@@ -1164,17 +1194,28 @@ const SHEET_CSS = `
 }
 .ln-heading {
   margin: 0 0 0.15rem;
-  font-size: 0.98rem;
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--brand-navy);
   break-after: avoid;
   page-break-after: avoid;
 }
+.ln-copy,
+.ln-note,
+.ln-example,
+.ln-steps,
+.ln-table,
+.ln-table td,
+.ln-sheet .worksheet-item,
+.ln-sheet .worksheet-item-body,
+.ln-sheet .worksheet-number,
+.ln-versus-side {
+  font-size: 1em;
+  line-height: 1.45;
+}
 .ln-copy {
   margin: 0;
   font-weight: 500;
-  font-size: 0.95rem;
-  line-height: 1.45;
   white-space: pre-wrap;
 }
 .ln-kicker {
@@ -1209,8 +1250,7 @@ const SHEET_CSS = `
 }
 .ln-note {
   margin: 0.1rem 0 0;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #3d4a63;
 }
 .ln-steps {
@@ -1226,7 +1266,6 @@ const SHEET_CSS = `
   width: 100%;
   margin-top: 0.2rem;
   border-collapse: collapse;
-  font-size: 0.88rem;
 }
 .ln-table th,
 .ln-table td {
@@ -1255,15 +1294,43 @@ const SHEET_CSS = `
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--brand-navy);
   background: #f4f7fb;
+  font-size: 1em;
+  line-height: 1.45;
   break-inside: avoid;
   page-break-inside: avoid;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
+.ln-versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.4rem;
+  align-items: stretch;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.ln-versus-side {
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--brand-navy);
+}
+.ln-versus-side .ln-kicker {
+  margin: 0 0 0.15rem;
+}
+.ln-versus-mark {
+  align-self: center;
+  margin: 0;
+  font-weight: 700;
+  color: var(--brand-red);
+}
 @media (max-width: 640px) {
   .worksheet-choices,
-  .worksheet-crossword-clues {
+  .worksheet-crossword-clues,
+  .ln-versus {
     grid-template-columns: 1fr;
+  }
+  .ln-versus-mark {
+    text-align: center;
   }
 }
 @media print {

@@ -9,6 +9,7 @@ import {
   emptySteps,
   emptyTable,
   emptyTakeaway,
+  emptyVersus,
   createLearningNoteId,
 } from '@/lib/worksheets/learningNotes';
 import type { LearningNoteBlock, WorksheetSection } from '@/lib/worksheets/types';
@@ -96,6 +97,7 @@ const ADDERS: { label: string; create: () => LearningNoteBlock }[] = [
   { label: 'Example answer', create: emptyExampleAnswer },
   { label: 'Table', create: emptyTable },
   { label: 'Takeaway', create: emptyTakeaway },
+  { label: 'Versus', create: emptyVersus },
   { label: 'Practice', create: emptyPractice },
 ];
 
@@ -337,7 +339,29 @@ export default function LearningNotesEditor({
             </>
           ) : null}
           {block.type === 'takeaway' ? (
-            <Field label="Key takeaway" value={block.text} multiline onChange={(text) => updateBlock(block.id, { ...block, text })} />
+            <>
+              <Field
+                label="Title"
+                value={block.heading ?? 'Key takeaway'}
+                onChange={(heading) => updateBlock(block.id, { ...block, heading })}
+              />
+              <Field label="Text" value={block.text} multiline onChange={(text) => updateBlock(block.id, { ...block, text })} />
+            </>
+          ) : null}
+          {block.type === 'versus' ? (
+            <>
+              <Field label="Heading" value={block.heading} onChange={(heading) => updateBlock(block.id, { ...block, heading })} />
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Field label="Left label" value={block.leftLabel} onChange={(leftLabel) => updateBlock(block.id, { ...block, leftLabel })} />
+                  <Field label="Left content" value={block.leftText} multiline onChange={(leftText) => updateBlock(block.id, { ...block, leftText })} />
+                </div>
+                <div className="space-y-2">
+                  <Field label="Right label" value={block.rightLabel} onChange={(rightLabel) => updateBlock(block.id, { ...block, rightLabel })} />
+                  <Field label="Right content" value={block.rightText} multiline onChange={(rightText) => updateBlock(block.id, { ...block, rightText })} />
+                </div>
+              </div>
+            </>
           ) : null}
           {block.type === 'practice' ? (
             <>

@@ -77,7 +77,19 @@ export function emptyTable(): LearningNoteBlock {
 }
 
 export function emptyTakeaway(): LearningNoteBlock {
-  return { id: createLearningNoteId(), type: 'takeaway', text: '' };
+  return { id: createLearningNoteId(), type: 'takeaway', heading: 'Key takeaway', text: '' };
+}
+
+export function emptyVersus(): LearningNoteBlock {
+  return {
+    id: createLearningNoteId(),
+    type: 'versus',
+    heading: '',
+    leftLabel: '',
+    leftText: '',
+    rightLabel: '',
+    rightText: '',
+  };
 }
 
 export function emptyPractice(): LearningNoteBlock {
@@ -127,7 +139,8 @@ function practiceItem(raw: unknown): LearningNotePracticeItem | null {
 }
 
 function blockHasContent(block: LearningNoteBlock): boolean {
-  if (block.type === 'introduction' || block.type === 'takeaway') return Boolean(block.text.trim());
+  if (block.type === 'introduction') return Boolean(block.text.trim());
+  if (block.type === 'takeaway') return Boolean(block.text.trim() || block.heading.trim());
   if (block.type === 'concept') {
     return Boolean(block.heading.trim() || block.explanation.trim() || block.example.trim());
   }
@@ -137,6 +150,15 @@ function blockHasContent(block: LearningNoteBlock): boolean {
   }
   if (block.type === 'table') {
     return block.rows.some((row) => row.some((cell) => cell.trim())) || block.columns.some((column) => column.trim());
+  }
+  if (block.type === 'versus') {
+    return Boolean(
+      block.heading.trim() ||
+        block.leftLabel.trim() ||
+        block.leftText.trim() ||
+        block.rightLabel.trim() ||
+        block.rightText.trim()
+    );
   }
   return block.items.some((item) => item.prompt.trim() || item.answer.trim());
 }
@@ -208,9 +230,23 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
       rows: rows.map((row) => Array.from({ length: safeColumns.length }, (_, index) => row[index] || '')),
     };
   }
+  if (type === 'versus' || type === 'vs' || type === 'comparison') {
+    const block: LearningNoteBlock = {
+      id: createLearningNoteId(),
+      type: 'versus',
+      heading: oneLine(record.heading ?? record.title, 120),
+      leftLabel: oneLine(record.leftLabel ?? record.left_label, 80),
+      leftText: text(record.leftText ?? record.left ?? record.left_text, 800),
+      rightLabel: oneLine(record.rightLabel ?? record.right_label, 80),
+      rightText: text(record.rightText ?? record.right ?? record.right_text, 800),
+    };
+    return blockHasContent(block) ? block : null;
+  }
   if (type === 'takeaway' || type === 'key_takeaway' || type === 'remember') {
     const body = text(record.text ?? record.body ?? record.content, 600);
-    return body ? { id: createLearningNoteId(), type: 'takeaway', text: body } : null;
+    if (!body) return null;
+    const heading = oneLine(record.heading ?? record.title, 80) || 'Key takeaway';
+    return { id: createLearningNoteId(), type: 'takeaway', heading, text: body };
   }
   if (type === 'practice' || type === 'questions') {
     const items = asList(record.items ?? record.questions)
@@ -244,7 +280,7 @@ export function normalizeLearningNotes(raw: unknown): Extract<WorksheetSection, 
 }
 
 const LABEL =
-  /^(title|introduction|intro|concept|heading|explanation|example|steps|step-by-step|step by step|step|example answer|model answer|table|columns|headings|row|key takeaway|takeaway|practice|part|note)\s*:\s*(.*)$/i;
+  /^(title|introduction|intro|concept|heading|explanation|example|steps|step-by-step|step by step|step|example answer|model answer|table|columns|headings|row|takeaway title|key takeaway|takeaway|versus|vs|left|right|left label|right label|practice|part|note)\s*:\s*(.*)$/i;
 
 function labelKey(value: string): string {
   return value.toLowerCase().replace(/\s+/g, ' ');
@@ -256,7 +292,16 @@ type Draft =
   | { kind: 'steps'; heading: string; steps: string[] }
   | { kind: 'example_answer'; heading: string; answer: string[]; parts: { label: string; text: string; note: string }[] }
   | { kind: 'table'; heading: string; columns: string[]; rows: string[][] }
-  | { kind: 'takeaway'; text: string[] }
+  | { kind: 'takeaway'; heading: string; text: string[] }
+  | {
+      kind: 'versus';
+      heading: string;
+      leftLabel: string;
+      leftText: string[];
+      rightLabel: string;
+      rightText: string[];
+      focus: 'left' | 'right';
+    }
   | { kind: 'practice'; heading: string; items: string[] };
 
 function splitCells(value: string): string[] {
@@ -316,7 +361,21 @@ function draftToBlock(draft: Draft): LearningNoteBlock | null {
     });
   }
   if (draft.kind === 'takeaway') {
-    return normalizeLearningNoteBlock({ type: 'takeaway', text: draft.text.join('\n') });
+    return normalizeLearningNoteBlock({
+      type: 'takeaway',
+      heading: draft.heading,
+      text: draft.text.join('\n'),
+    });
+  }
+  if (draft.kind === 'versus') {
+    return normalizeLearningNoteBlock({
+      type: 'versus',
+      heading: draft.heading,
+      leftLabel: draft.leftLabel,
+      leftText: draft.leftText.join('\n'),
+      rightLabel: draft.rightLabel,
+      rightText: draft.rightText.join('\n'),
+    });
   }
   const prompts = draft.items.map((item) => item.trim()).filter(Boolean);
   const headingIsPrompt =
@@ -336,6 +395,9 @@ function appendLoose(draft: Draft | null, line: string) {
   else if (draft.kind === 'example_answer') {
     if (draft.parts.length) draft.parts[draft.parts.length - 1].text = `${draft.parts[draft.parts.length - 1].text} ${line}`.trim();
     else draft.answer.push(line);
+  } else if (draft.kind === 'versus') {
+    if (draft.focus === 'right') draft.rightText.push(line);
+    else draft.leftText.push(line);
   } else if (draft.kind === 'practice') {
     draft.items.push(line.replace(/^[-*•]\s*/, '').replace(/^\d+[\.\)]\s*/, ''));
   } else if (draft.kind === 'table' && line.includes('|')) {
@@ -467,9 +529,56 @@ export function parseLabeledLearningNotes(source: string): Extract<WorksheetSect
       draft.rows.push(splitCells(rest));
       continue;
     }
+    if (key === 'takeaway title') {
+      if (draft?.kind !== 'takeaway') {
+        flush();
+        draft = { kind: 'takeaway', heading: rest || 'Key takeaway', text: [] };
+      } else {
+        draft.heading = rest || 'Key takeaway';
+      }
+      continue;
+    }
     if (key === 'key takeaway' || key === 'takeaway') {
       flush();
-      draft = { kind: 'takeaway', text: rest ? [rest] : [] };
+      draft = { kind: 'takeaway', heading: 'Key takeaway', text: rest ? [rest] : [] };
+      continue;
+    }
+    if (key === 'versus' || key === 'vs') {
+      flush();
+      const sides = rest.split(/\s+vs\.?\s+/i);
+      draft = {
+        kind: 'versus',
+        heading: sides.length > 1 ? '' : rest,
+        leftLabel: sides.length > 1 ? sides[0].trim() : '',
+        leftText: [],
+        rightLabel: sides.length > 1 ? sides.slice(1).join(' vs ').trim() : '',
+        rightText: [],
+        focus: 'left',
+      };
+      continue;
+    }
+    if (key === 'left label' || key === 'left' || key === 'right label' || key === 'right') {
+      if (draft?.kind !== 'versus') {
+        flush();
+        draft = {
+          kind: 'versus',
+          heading: '',
+          leftLabel: '',
+          leftText: [],
+          rightLabel: '',
+          rightText: [],
+          focus: 'left',
+        };
+      }
+      if (key === 'left label') draft.leftLabel = rest;
+      else if (key === 'right label') draft.rightLabel = rest;
+      else if (key === 'left') {
+        draft.focus = 'left';
+        if (rest) draft.leftText.push(rest);
+      } else {
+        draft.focus = 'right';
+        if (rest) draft.rightText.push(rest);
+      }
       continue;
     }
     if (key === 'practice') {
