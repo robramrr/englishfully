@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import HandoutRichField from './HandoutRichField';
 import {
   emptyConcept,
   emptyExampleAnswer,
@@ -37,20 +38,10 @@ function Field({
   onChange: (value: string) => void;
   multiline?: boolean;
 }) {
-  const className = 'comic-input w-full';
   return (
     <label className="block space-y-1">
       <span className="text-sm font-bold">{label}</span>
-      {multiline ? (
-        <textarea
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          rows={3}
-          className={`${className} min-h-[4.5rem]`}
-        />
-      ) : (
-        <input value={value} onChange={(event) => onChange(event.target.value)} className={className} />
-      )}
+      <HandoutRichField label={label} value={value} onChange={onChange} multiline={multiline} />
     </label>
   );
 }
@@ -143,16 +134,17 @@ export default function LearningNotesEditor({
               <Field label="Steps heading" value={block.heading} onChange={(heading) => updateBlock(block.id, { ...block, heading })} />
               {block.steps.map((step, stepIndex) => (
                 <div key={`${block.id}-step-${stepIndex}`} className="flex gap-2">
-                  <input
-                    value={step}
-                    onChange={(event) => {
-                      const steps = block.steps.map((item, itemIndex) => (itemIndex === stepIndex ? event.target.value : item));
-                      updateBlock(block.id, { ...block, steps });
-                    }}
-                    className="comic-input min-w-0 flex-1"
-                    aria-label={`Step ${stepIndex + 1}`}
-                    placeholder={`Step ${stepIndex + 1}`}
-                  />
+                  <div className="min-w-0 flex-1">
+                    <HandoutRichField
+                      label={`Step ${stepIndex + 1}`}
+                      value={step}
+                      placeholder={`Step ${stepIndex + 1}`}
+                      onChange={(next) => {
+                        const steps = block.steps.map((item, itemIndex) => (itemIndex === stepIndex ? next : item));
+                        updateBlock(block.id, { ...block, steps });
+                      }}
+                    />
+                  </div>
                   <button
                     type="button"
                     className="border-2 border-[var(--comic-black)] bg-white px-2 text-sm font-black"
@@ -186,16 +178,17 @@ export default function LearningNotesEditor({
               {block.parts.map((part, partIndex) => (
                 <div key={part.id} className="space-y-2 border-l-4 border-[var(--brand-navy)] pl-3">
                   <div className="flex gap-2">
-                    <input
-                      value={part.label}
-                      onChange={(event) => {
-                        const parts = block.parts.map((item) => (item.id === part.id ? { ...item, label: event.target.value } : item));
-                        updateBlock(block.id, { ...block, parts });
-                      }}
-                      className="comic-input min-w-0 flex-1"
-                      aria-label={`Part ${partIndex + 1} label`}
-                      placeholder="Main idea"
-                    />
+                    <div className="min-w-0 flex-1">
+                      <HandoutRichField
+                        label={`Part ${partIndex + 1} label`}
+                        value={part.label}
+                        placeholder="Main idea"
+                        onChange={(label) => {
+                          const parts = block.parts.map((item) => (item.id === part.id ? { ...item, label } : item));
+                          updateBlock(block.id, { ...block, parts });
+                        }}
+                      />
+                    </div>
                     <button
                       type="button"
                       className="border-2 border-[var(--comic-black)] bg-white px-2 text-sm font-black"
@@ -204,26 +197,24 @@ export default function LearningNotesEditor({
                       Remove
                     </button>
                   </div>
-                  <textarea
+                  <HandoutRichField
+                    label={`${part.label || 'Part'} text`}
                     value={part.text}
-                    onChange={(event) => {
-                      const parts = block.parts.map((item) => (item.id === part.id ? { ...item, text: event.target.value } : item));
-                      updateBlock(block.id, { ...block, parts });
-                    }}
-                    rows={2}
-                    className="comic-input min-h-[3.5rem] w-full"
-                    aria-label={`${part.label || 'Part'} text`}
+                    multiline
                     placeholder="The words from the answer"
-                  />
-                  <input
-                    value={part.note}
-                    onChange={(event) => {
-                      const parts = block.parts.map((item) => (item.id === part.id ? { ...item, note: event.target.value } : item));
+                    onChange={(text) => {
+                      const parts = block.parts.map((item) => (item.id === part.id ? { ...item, text } : item));
                       updateBlock(block.id, { ...block, parts });
                     }}
-                    className="comic-input w-full"
-                    aria-label={`${part.label || 'Part'} note`}
+                  />
+                  <HandoutRichField
+                    label={`${part.label || 'Part'} note`}
+                    value={part.note}
                     placeholder="Short explanation"
+                    onChange={(note) => {
+                      const parts = block.parts.map((item) => (item.id === part.id ? { ...item, note } : item));
+                      updateBlock(block.id, { ...block, parts });
+                    }}
                   />
                 </div>
               ))}
@@ -250,15 +241,14 @@ export default function LearningNotesEditor({
                     <tr>
                       {block.columns.map((column, columnIndex) => (
                         <th key={`${block.id}-col-${columnIndex}`} className="border border-[var(--comic-black)] p-1">
-                          <input
+                          <HandoutRichField
+                            label={`Column ${columnIndex + 1}`}
                             value={column}
-                            onChange={(event) => {
-                              const columns = block.columns.map((item, itemIndex) => (itemIndex === columnIndex ? event.target.value : item));
+                            placeholder={`Column ${columnIndex + 1}`}
+                            onChange={(next) => {
+                              const columns = block.columns.map((item, itemIndex) => (itemIndex === columnIndex ? next : item));
                               updateBlock(block.id, { ...block, columns });
                             }}
-                            className="comic-input w-full"
-                            aria-label={`Column ${columnIndex + 1}`}
-                            placeholder={`Column ${columnIndex + 1}`}
                           />
                         </th>
                       ))}
@@ -269,19 +259,18 @@ export default function LearningNotesEditor({
                       <tr key={`${block.id}-row-${rowIndex}`}>
                         {block.columns.map((_, columnIndex) => (
                           <td key={`${block.id}-${rowIndex}-${columnIndex}`} className="border border-[var(--comic-black)] p-1">
-                            <input
+                            <HandoutRichField
+                              label={`Row ${rowIndex + 1}, column ${columnIndex + 1}`}
                               value={row[columnIndex] || ''}
-                              onChange={(event) => {
+                              onChange={(next) => {
                                 const rows = block.rows.map((cells, cellsIndex) => {
                                   if (cellsIndex !== rowIndex) return cells;
-                                  const next = [...cells];
-                                  next[columnIndex] = event.target.value;
-                                  return next;
+                                  const copy = [...cells];
+                                  copy[columnIndex] = next;
+                                  return copy;
                                 });
                                 updateBlock(block.id, { ...block, rows });
                               }}
-                              className="comic-input w-full"
-                              aria-label={`Row ${rowIndex + 1}, column ${columnIndex + 1}`}
                             />
                           </td>
                         ))}
@@ -368,25 +357,23 @@ export default function LearningNotesEditor({
               <Field label="Practice heading" value={block.heading} onChange={(heading) => updateBlock(block.id, { ...block, heading })} />
               {block.items.map((item, itemIndex) => (
                 <div key={item.id} className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
-                  <input
+                  <HandoutRichField
+                    label={`Practice ${itemIndex + 1}`}
                     value={item.prompt}
-                    onChange={(event) => {
-                      const items = block.items.map((entry) => (entry.id === item.id ? { ...entry, prompt: event.target.value } : entry));
-                      updateBlock(block.id, { ...block, items });
-                    }}
-                    className="comic-input w-full"
-                    aria-label={`Practice ${itemIndex + 1}`}
                     placeholder="Question"
-                  />
-                  <input
-                    value={item.answer}
-                    onChange={(event) => {
-                      const items = block.items.map((entry) => (entry.id === item.id ? { ...entry, answer: event.target.value } : entry));
+                    onChange={(prompt) => {
+                      const items = block.items.map((entry) => (entry.id === item.id ? { ...entry, prompt } : entry));
                       updateBlock(block.id, { ...block, items });
                     }}
-                    className="comic-input w-full"
-                    aria-label={`Practice ${itemIndex + 1} answer`}
+                  />
+                  <HandoutRichField
+                    label={`Practice ${itemIndex + 1} answer`}
+                    value={item.answer}
                     placeholder="Answer for the key"
+                    onChange={(answer) => {
+                      const items = block.items.map((entry) => (entry.id === item.id ? { ...entry, answer } : entry));
+                      updateBlock(block.id, { ...block, items });
+                    }}
                   />
                   <button
                     type="button"

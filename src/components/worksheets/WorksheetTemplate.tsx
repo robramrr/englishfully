@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import HandoutText from './HandoutText';
 import { questionPieces, sentencePieces } from '@/lib/worksheets/questionSentence';
 import { blankParts, roleplayAnswerLine } from '@/lib/worksheets/roleplay';
 import {
@@ -206,7 +207,7 @@ function LearningNotesBody({
           if (!block.text.trim()) return null;
           return (
             <p key={block.id} className="ln-copy ln-intro">
-              {block.text}
+              <HandoutText text={block.text} />
             </p>
           );
         }
@@ -214,11 +215,19 @@ function LearningNotesBody({
           if (!block.heading.trim() && !block.explanation.trim() && !block.example.trim()) return null;
           return (
             <div key={block.id} className="ln-block">
-              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
-              {block.explanation.trim() ? <p className="ln-copy">{block.explanation}</p> : null}
+              {block.heading.trim() ? (
+                <h3 className="ln-heading">
+                  <HandoutText text={block.heading} />
+                </h3>
+              ) : null}
+              {block.explanation.trim() ? (
+                <p className="ln-copy">
+                  <HandoutText text={block.explanation} />
+                </p>
+              ) : null}
               {block.example.trim() ? (
                 <p className="ln-example">
-                  <span className="ln-kicker">Example</span> {block.example}
+                  <span className="ln-kicker">Example</span> <HandoutText text={block.example} />
                 </p>
               ) : null}
             </div>
@@ -229,10 +238,16 @@ function LearningNotesBody({
           if (!steps.length) return null;
           return (
             <div key={block.id} className="ln-block">
-              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+              {block.heading.trim() ? (
+                <h3 className="ln-heading">
+                  <HandoutText text={block.heading} />
+                </h3>
+              ) : null}
               <ol className="ln-steps">
                 {steps.map((step, index) => (
-                  <li key={`${block.id}-${index}`}>{step}</li>
+                  <li key={`${block.id}-${index}`}>
+                    <HandoutText text={step} />
+                  </li>
                 ))}
               </ol>
             </div>
@@ -243,13 +258,33 @@ function LearningNotesBody({
           if (!block.answer.trim() && parts.length === 0) return null;
           return (
             <div key={block.id} className="ln-block">
-              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
-              {block.showParagraph && block.answer.trim() ? <p className="ln-copy ln-answer">{block.answer}</p> : null}
+              {block.heading.trim() ? (
+                <h3 className="ln-heading">
+                  <HandoutText text={block.heading} />
+                </h3>
+              ) : null}
+              {block.showParagraph && block.answer.trim() ? (
+                <p className="ln-copy ln-answer">
+                  <HandoutText text={block.answer} />
+                </p>
+              ) : null}
               {parts.map((part) => (
                 <div key={part.id} className="ln-part">
-                  {part.label.trim() ? <p className="ln-part-label">{part.label.trim()}</p> : null}
-                  {part.text.trim() ? <p className="ln-copy">{part.text}</p> : null}
-                  {part.note.trim() ? <p className="ln-note">{part.note}</p> : null}
+                  {part.label.trim() ? (
+                    <p className="ln-part-label">
+                      <HandoutText text={part.label} />
+                    </p>
+                  ) : null}
+                  {part.text.trim() ? (
+                    <p className="ln-copy">
+                      <HandoutText text={part.text} />
+                    </p>
+                  ) : null}
+                  {part.note.trim() ? (
+                    <p className="ln-note">
+                      <HandoutText text={part.note} />
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -261,13 +296,19 @@ function LearningNotesBody({
           if (!columns.some(Boolean) && rows.length === 0) return null;
           return (
             <div key={block.id} className="ln-block">
-              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+              {block.heading.trim() ? (
+                <h3 className="ln-heading">
+                  <HandoutText text={block.heading} />
+                </h3>
+              ) : null}
               <table className="ln-table">
                 {columns.some(Boolean) ? (
                   <thead>
                     <tr>
                       {block.columns.map((column, index) => (
-                        <th key={`${block.id}-h-${index}`}>{column.trim() || `Column ${index + 1}`}</th>
+                        <th key={`${block.id}-h-${index}`}>
+                          {column.trim() ? <HandoutText text={column} /> : `Column ${index + 1}`}
+                        </th>
                       ))}
                     </tr>
                   </thead>
@@ -276,7 +317,9 @@ function LearningNotesBody({
                   {rows.map((row, rowIndex) => (
                     <tr key={`${block.id}-r-${rowIndex}`}>
                       {block.columns.map((_, columnIndex) => (
-                        <td key={`${block.id}-${rowIndex}-${columnIndex}`}>{row[columnIndex] || ''}</td>
+                        <td key={`${block.id}-${rowIndex}-${columnIndex}`}>
+                          <HandoutText text={row[columnIndex] || ''} />
+                        </td>
                       ))}
                     </tr>
                   ))}
@@ -297,16 +340,36 @@ function LearningNotesBody({
           }
           return (
             <div key={block.id} className="ln-block">
-              {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+              {block.heading.trim() ? (
+                <h3 className="ln-heading">
+                  <HandoutText text={block.heading} />
+                </h3>
+              ) : null}
               <div className="ln-versus">
                 <div className="ln-versus-side">
-                  {block.leftLabel.trim() ? <p className="ln-kicker">{block.leftLabel.trim()}</p> : null}
-                  {block.leftText.trim() ? <p className="ln-copy">{block.leftText}</p> : null}
+                  {block.leftLabel.trim() ? (
+                    <p className="ln-kicker">
+                      <HandoutText text={block.leftLabel} />
+                    </p>
+                  ) : null}
+                  {block.leftText.trim() ? (
+                    <p className="ln-copy">
+                      <HandoutText text={block.leftText} />
+                    </p>
+                  ) : null}
                 </div>
                 <p className="ln-versus-mark">vs</p>
                 <div className="ln-versus-side">
-                  {block.rightLabel.trim() ? <p className="ln-kicker">{block.rightLabel.trim()}</p> : null}
-                  {block.rightText.trim() ? <p className="ln-copy">{block.rightText}</p> : null}
+                  {block.rightLabel.trim() ? (
+                    <p className="ln-kicker">
+                      <HandoutText text={block.rightLabel} />
+                    </p>
+                  ) : null}
+                  {block.rightText.trim() ? (
+                    <p className="ln-copy">
+                      <HandoutText text={block.rightText} />
+                    </p>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -319,7 +382,7 @@ function LearningNotesBody({
             <p key={block.id} className="ln-takeaway">
               {label ? <span className="ln-kicker">{label}</span> : null}
               {label && block.text.trim() ? ' ' : null}
-              {block.text}
+              <HandoutText text={block.text} />
             </p>
           );
         }
@@ -327,11 +390,17 @@ function LearningNotesBody({
         if (!prompts.length) return null;
         return (
           <div key={block.id} className="ln-block">
-            {block.heading.trim() ? <h3 className="ln-heading">{block.heading.trim()}</h3> : null}
+            {block.heading.trim() ? (
+              <h3 className="ln-heading">
+                <HandoutText text={block.heading} />
+              </h3>
+            ) : null}
             <ol className="worksheet-list">
               {prompts.map((item, index) => (
                 <ItemNumber key={item.id} index={index}>
-                  <p>{item.prompt}</p>
+                  <p>
+                    <HandoutText text={item.prompt} />
+                  </p>
                   <span className="worksheet-write-line" />
                 </ItemNumber>
               ))}
@@ -729,9 +798,13 @@ function AnswerKey({ sections }: { sections: WorksheetSection[] }) {
               <li key={`${line}-${index}`}>
                 {section.type === 'matching' ||
                 section.type === 'crossword' ||
-                section.type === 'guided_roleplay'
-                  ? line
-                  : `${index + 1}. ${line}`}
+                section.type === 'guided_roleplay' ? (
+                  <HandoutText text={line} />
+                ) : (
+                  <>
+                    {index + 1}. <HandoutText text={line} />
+                  </>
+                )}
               </li>
             ))}
           </ol>
@@ -1288,6 +1361,25 @@ const SHEET_CSS = `
 .ln-table thead {
   break-inside: avoid;
   page-break-inside: avoid;
+}
+.ln-mark-bold {
+  font-weight: 700;
+}
+.ln-mark-label {
+  display: inline-block;
+  margin-right: 0.22em;
+  padding: 0 0.22em;
+  border: 1px solid currentColor;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.15;
+  vertical-align: 0.12em;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.ln-mark {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .ln-takeaway {
   margin: 0.7rem 0 0;
