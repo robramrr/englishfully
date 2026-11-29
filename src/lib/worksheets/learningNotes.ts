@@ -314,6 +314,24 @@ export function normalizeLearningNoteBlock(raw: unknown): LearningNoteBlock | nu
   return null;
 }
 
+/** Fills fields that older saved handouts do not have, without rewriting their text. */
+export function repairLearningNoteBlock(block: LearningNoteBlock): LearningNoteBlock {
+  if (block.type === 'steps' || block.type === 'table') {
+    return { ...block, subheading: typeof block.subheading === 'string' ? block.subheading : '' };
+  }
+  if (block.type === 'takeaway' && typeof block.heading !== 'string') {
+    return { ...block, heading: 'Key takeaway' };
+  }
+  return block;
+}
+
+export function repairWorksheetSections(sections: WorksheetSection[]): WorksheetSection[] {
+  return sections.map((section) => {
+    if (section.type !== 'learning_notes' || !Array.isArray(section.blocks)) return section;
+    return { ...section, blocks: section.blocks.map(repairLearningNoteBlock) };
+  });
+}
+
 export function normalizeLearningNotes(raw: unknown): Extract<WorksheetSection, { type: 'learning_notes' }> {
   const record = asRecord(raw) ?? {};
   const blocks = asList(record.blocks ?? record.elements ?? record.sections)

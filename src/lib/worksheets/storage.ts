@@ -1,4 +1,5 @@
 import { nanoid } from 'nanoid';
+import { repairWorksheetSections } from './learningNotes';
 import {
   defaultFieldOrder,
   defaultHeaderVisibility,
@@ -72,6 +73,7 @@ export function loadSavedWorksheet(id: string): SavedWorksheet | null {
       show: { ...defaultHeaderVisibility(), ...found.header.show },
       fieldOrder: normalizeFieldOrder(found.header.fieldOrder ?? defaultFieldOrder()),
     },
+    sections: repairWorksheetSections(found.sections),
   };
 }
 
@@ -90,7 +92,7 @@ export function saveWorksheet(sheet: {
     savedAt: new Date().toISOString(),
     title: sheet.header.title.trim() || sheet.header.masthead.trim() || 'Worksheet',
     header: sheet.header,
-    sections: sheet.sections,
+    sections: repairWorksheetSections(sheet.sections),
     level: sheet.level,
     source: sheet.source,
     includeAnswerKey: sheet.includeAnswerKey,

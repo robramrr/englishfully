@@ -91,6 +91,7 @@ function parseOpen(body: string): Frame | null {
 
 /** Reads `[[b,c:red,n:A]]phrase[[/]]` marks out of handout text. */
 export function parseHandoutMarks(source: string): HandoutMarkRun[] {
+  const input = typeof source === 'string' ? source : '';
   const runs: HandoutMarkRun[] = [];
   const stack: Frame[] = [];
   const pattern = /\\\[\[|\[\[(\/|[^\]]+)\]\]/g;
@@ -135,8 +136,8 @@ export function parseHandoutMarks(source: string): HandoutMarkRun[] {
     });
   }
 
-  while ((match = pattern.exec(source))) {
-    pushText(source.slice(cursor, match.index));
+  while ((match = pattern.exec(input))) {
+    pushText(input.slice(cursor, match.index));
     cursor = match.index + match[0].length;
     if (match[0] === '\\[[') {
       pushText('[[');
@@ -151,7 +152,7 @@ export function parseHandoutMarks(source: string): HandoutMarkRun[] {
     if (frame) stack.push(frame);
     else pushText(match[0]);
   }
-  pushText(source.slice(cursor));
+  pushText(input.slice(cursor));
   return runs;
 }
 

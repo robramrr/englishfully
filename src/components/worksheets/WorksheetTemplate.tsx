@@ -329,10 +329,11 @@ function LearningNoteContents({
         }
         if (block.type === 'steps') {
           const steps = block.steps.map((step) => step.trim()).filter(Boolean);
-          if (!steps.length && !block.heading.trim() && !block.subheading.trim() && !safeImageUrl(block.imageUrl || '')) return null;
+          const subheading = block.subheading || '';
+          if (!steps.length && !block.heading.trim() && !subheading.trim() && !safeImageUrl(block.imageUrl || '')) return null;
           return (
             <div className="ln-block">
-              <NoteFrame block={block} title={noteTitle(block.heading, block.subheading)}>
+              <NoteFrame block={block} title={noteTitle(block.heading, subheading)}>
                 {steps.length ? (
                   <ol className="ln-steps">
                     {steps.map((step, index) => (
@@ -392,10 +393,11 @@ function LearningNoteContents({
         if (block.type === 'table') {
           const columns = block.columns.map((column) => column.trim());
           const rows = block.rows.filter((row) => row.some((cell) => cell.trim()));
-          if (!columns.some(Boolean) && rows.length === 0 && !block.heading.trim() && !block.subheading.trim()) return null;
+          const subheading = block.subheading || '';
+          if (!columns.some(Boolean) && rows.length === 0 && !block.heading.trim() && !subheading.trim()) return null;
           return (
             <div className="ln-block">
-              <NoteFrame block={block} title={noteTitle(block.heading, block.subheading)}>
+              <NoteFrame block={block} title={noteTitle(block.heading, subheading)}>
               <table className="ln-table">
                 {columns.some(Boolean) ? (
                   <thead>

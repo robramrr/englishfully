@@ -238,7 +238,7 @@ export default function LearningNotesEditor({
           {block.type === 'steps' ? (
             <>
               <Field label="Steps heading" value={block.heading} onChange={(heading) => updateBlock(block.id, { ...block, heading })} />
-              <Field label="Subheading" value={block.subheading} onChange={(subheading) => updateBlock(block.id, { ...block, subheading })} />
+              <Field label="Subheading" value={block.subheading || ''} onChange={(subheading) => updateBlock(block.id, { ...block, subheading })} />
               {block.steps.map((step, stepIndex) => (
                 <div key={`${block.id}-step-${stepIndex}`} className="flex gap-2">
                   <div className="min-w-0 flex-1">
@@ -342,7 +342,7 @@ export default function LearningNotesEditor({
           {block.type === 'table' ? (
             <>
               <Field label="Table heading" value={block.heading} onChange={(heading) => updateBlock(block.id, { ...block, heading })} />
-              <Field label="Subheading" value={block.subheading} onChange={(subheading) => updateBlock(block.id, { ...block, subheading })} />
+              <Field label="Subheading" value={block.subheading || ''} onChange={(subheading) => updateBlock(block.id, { ...block, subheading })} />
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
                   <thead>
