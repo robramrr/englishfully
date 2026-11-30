@@ -42,7 +42,10 @@ import {
 import { downloadAllGradedTasksExcel } from '@/lib/gradebook/exportExcel';
 import {
   addGradebookWorksheetHandout,
-  mergeWorksheetGradebookTasks,
+  isGradebookWorksheetHandoutId,
+  removeGradebookWorksheetHandout,
+  renameGradebookWorksheetHandout,
+  worksheetGradebookTasks,
 } from '@/lib/gradebook/worksheetTasks';
 
 interface ClassGradebookProps {
@@ -110,6 +113,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   const [seats, setSeats] = useState<GradebookSeat[]>([]);
   const [taskColumns, setTaskColumns] = useState<GradebookTaskColumn[]>([]);
   const [availableTasks, setAvailableTasks] = useState<GradebookTaskOption[]>([]);
+  const [worksheetTasks, setWorksheetTasks] = useState<GradebookTaskOption[]>([]);
   const [semester, setSemester] = useState<GradebookSemester>(initialSemester);
   const [schoolYear, setSchoolYear] = useState(initialYear);
   const [loaded, setLoaded] = useState(false);
@@ -137,6 +141,8 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   const [savingRollNumber, setSavingRollNumber] = useState<string | null>(null);
   const [savingNameNumber, setSavingNameNumber] = useState<string | null>(null);
   const [worksheetTitle, setWorksheetTitle] = useState('');
+  const [handoutName, setHandoutName] = useState('');
+  const [savingWorksheet, setSavingWorksheet] = useState(false);
   const [submittedNumbers, setSubmittedNumbers] = useState<Set<string>>(new Set());
 
   const allGradedTaskSeats = useMemo(
@@ -151,13 +157,15 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     const matching: GradebookTaskOption[] = [];
     const strayGraded: GradebookTaskOption[] = [];
 
-    for (const task of availableTasks) {
+    const sourceTasks = tool === 'worksheets' ? worksheetTasks : availableTasks;
+    for (const task of sourceTasks) {
       if (task.tool !== tool) continue;
-      // Listen & Answer and Listen & Learn can be graded on any class sheet.
+      // Listen tasks and worksheets can be graded on any class sheet.
       // A class tag on the assignment is a label, not a limit on which class can use it.
       const applies =
         tool === 'listen_and_learn' ||
         tool === 'listen_and_answer' ||
+        tool === 'worksheets' ||
         !classLabel ||
         !String(task.class_name ?? '').trim() ||
         taskAppliesToGradebookClass(task.class_name, classLabel);
@@ -174,9 +182,12 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     }
 
     return [...matching, ...strayGraded];
-  }, [availableTasks, tool, classLabel, seats]);
+  }, [availableTasks, worksheetTasks, tool, classLabel, seats]);
 
   const selectedTask = filteredTasks.find((task) => task.id === selectedTaskId) || null;
+  const selectedIsHandout = Boolean(
+    selectedTask && isGradebookWorksheetHandoutId(selectedTask.id)
+  );
   const activeTaskKey = selectedTask ? taskKey(tool, selectedTask.id) : '';
   const defaultTestTotal = selectedTask?.question_count ?? null;
   const isListen = tool === 'listen_and_answer';
@@ -226,17 +237,13 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
       }
       setError('');
       setLoaded(true);
-
-      // Saved worksheets live in this browser. Read them after the roster is ready
-      // so a worksheet-library problem cannot leave the class stuck on "Loading roster…".
-      window.setTimeout(() => {
-        if (generation !== loadGenerationRef.current) return;
+      if (generation === loadGenerationRef.current) {
         try {
-          setAvailableTasks(mergeWorksheetGradebookTasks(tasks, columns));
-        } catch (error) {
-          console.error('Worksheet list failed:', error);
+          setWorksheetTasks(worksheetGradebookTasks(columns));
+        } catch (worksheetError) {
+          console.error('Worksheet list failed:', worksheetError);
         }
-      }, 0);
+      }
     } catch (error) {
       if (generation !== loadGenerationRef.current) return;
       setError(error instanceof Error ? error.message : 'Failed to load class gradebook.');
@@ -247,6 +254,29 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   useEffect(() => {
     void loadClass();
   }, [loadClass]);
+
+  useEffect(() => {
+    if (tool !== 'worksheets') return;
+    function refresh() {
+      try {
+        setWorksheetTasks(worksheetGradebookTasks(taskColumns));
+      } catch (error) {
+        console.error('Worksheet list failed:', error);
+      }
+    }
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [tool, taskColumns]);
+
+  useEffect(() => {
+    if (!selectedTask || !isGradebookWorksheetHandoutId(selectedTask.id)) return;
+    setHandoutName(selectedTask.title);
+  }, [selectedTask]);
 
   useEffect(() => {
     if (!selectedTaskId && filteredTasks.length > 0) {
@@ -351,6 +381,14 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     }
   }
 
+  function refreshWorksheetList() {
+    try {
+      setWorksheetTasks(worksheetGradebookTasks(taskColumns));
+    } catch (error) {
+      console.error('Worksheet list failed:', error);
+    }
+  }
+
   function handleAddWorksheet() {
     const title = worksheetTitle.trim();
     if (!title) {
@@ -359,9 +397,8 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     }
 
     try {
-      const existing = availableTasks.find(
-        (task) =>
-          task.tool === 'worksheets' && task.title.trim().toLowerCase() === title.toLowerCase()
+      const existing = worksheetTasks.find(
+        (task) => task.title.trim().toLowerCase() === title.toLowerCase()
       );
       if (existing) {
         setTool('worksheets');
@@ -373,20 +410,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
       }
 
       const handout = addGradebookWorksheetHandout(title);
-      setAvailableTasks((current) => {
-        if (current.some((task) => task.id === handout.id)) return current;
-        return [
-          ...current,
-          {
-            id: handout.id,
-            title: handout.title,
-            tool: 'worksheets' as const,
-            class_name: '',
-            question_count: null,
-            created_at: handout.created_at,
-          },
-        ];
-      });
+      refreshWorksheetList();
       setTool('worksheets');
       setSelectedTaskId(handout.id);
       setWorksheetTitle('');
@@ -394,6 +418,74 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
       setMessage(`Added worksheet “${handout.title}”. Enter scores below.`);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to add worksheet.');
+    }
+  }
+
+  async function renameSelectedWorksheet() {
+    if (!selectedTask || !selectedIsHandout || !settings) return;
+    const title = handoutName.trim();
+    if (!title) {
+      setError('Enter a worksheet title.');
+      return;
+    }
+
+    setSavingWorksheet(true);
+    setError('');
+    try {
+      const handout = renameGradebookWorksheetHandout(selectedTask.id, title);
+      const response = await fetch('/api/gradebook/worksheet', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task_id: handout.id, task_title: handout.title }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Failed to rename worksheet');
+      setHandoutName(handout.title);
+      refreshWorksheetList();
+      await loadClass();
+      setMessage(`Renamed worksheet to “${handout.title}”.`);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to rename worksheet.');
+    } finally {
+      setSavingWorksheet(false);
+    }
+  }
+
+  async function removeSelectedWorksheet() {
+    if (!selectedTask || !selectedIsHandout || !settings) return;
+    const gradedCount = seats.filter((seat) => seat.entries_by_task[activeTaskKey]).length;
+    const confirmed = window.confirm(
+      gradedCount > 0
+        ? `Remove “${selectedTask.title}” and delete its ${gradedCount} saved score${gradedCount === 1 ? '' : 's'} in this class?`
+        : `Remove “${selectedTask.title}” from the worksheet list?`
+    );
+    if (!confirmed) return;
+
+    setSavingWorksheet(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({
+        task_id: selectedTask.id,
+        class_id: classId,
+        school_year: schoolYear || settings.school_year,
+        semester: String(semester),
+      });
+      const response = await fetch(`/api/gradebook/worksheet?${params.toString()}`, {
+        method: 'DELETE',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Failed to remove worksheet');
+      const removedId = selectedTask.id;
+      const removedTitle = selectedTask.title;
+      removeGradebookWorksheetHandout(removedId);
+      setWorksheetTasks((current) => current.filter((task) => task.id !== removedId));
+      setSelectedTaskId('');
+      await loadClass();
+      setMessage(`Removed worksheet “${removedTitle}”.`);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to remove worksheet.');
+    } finally {
+      setSavingWorksheet(false);
     }
   }
 
@@ -1343,7 +1435,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
           <div className="mb-4">
             <ComicText className="font-bold mb-1 text-sm inline-flex items-center gap-2">
               Add a worksheet
-              <EditorInfo text="Saved worksheets from the Worksheet Generator are already in the Task list. Add a title here for a handout you gave out on paper." />
+              <EditorInfo text="Saved worksheets from the Worksheet Generator are in the Task list. Add a title here for a handout you gave out on paper. An added handout can be renamed or removed." />
             </ComicText>
             <div className="flex flex-wrap gap-2 items-center">
               <input
@@ -1361,6 +1453,42 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
                 Add worksheet
               </ComicButton>
             </div>
+            {selectedIsHandout ? (
+              <div className="mt-3">
+                <ComicText className="font-bold mb-1 text-sm">Selected worksheet</ComicText>
+                <div className="flex flex-wrap gap-2 items-center">
+                  <input
+                    className="comic-input w-full max-w-sm"
+                    value={handoutName}
+                    onChange={(event) => setHandoutName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') void renameSelectedWorksheet();
+                    }}
+                    maxLength={120}
+                    disabled={savingWorksheet}
+                    aria-label="Rename selected worksheet"
+                  />
+                  <ComicButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={savingWorksheet || !handoutName.trim()}
+                    onClick={() => void renameSelectedWorksheet()}
+                  >
+                    {savingWorksheet ? 'Saving…' : 'Rename'}
+                  </ComicButton>
+                  <ComicButton
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    disabled={savingWorksheet}
+                    onClick={() => void removeSelectedWorksheet()}
+                  >
+                    Remove
+                  </ComicButton>
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 

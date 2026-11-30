@@ -42,6 +42,10 @@ export function listGradebookWorksheetHandouts(): GradebookWorksheetHandout[] {
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
+export function isGradebookWorksheetHandoutId(id: string): boolean {
+  return id.startsWith('handout_');
+}
+
 export function addGradebookWorksheetHandout(title: string): GradebookWorksheetHandout {
   const name = title.trim().slice(0, 120);
   if (!name) throw new Error('Enter a worksheet title');
@@ -57,6 +61,33 @@ export function addGradebookWorksheetHandout(title: string): GradebookWorksheetH
   };
   writeHandouts([handout, ...readHandouts()]);
   return handout;
+}
+
+export function renameGradebookWorksheetHandout(
+  id: string,
+  title: string
+): GradebookWorksheetHandout {
+  if (!isGradebookWorksheetHandoutId(id)) {
+    throw new Error('Saved worksheets are renamed in the Worksheet Generator.');
+  }
+  const name = title.trim().slice(0, 120);
+  if (!name) throw new Error('Enter a worksheet title');
+  const handouts = readHandouts();
+  const index = handouts.findIndex((handout) => handout.id === id);
+  if (index < 0) throw new Error('That worksheet is not in the added list.');
+  const duplicate = handouts.find(
+    (handout) => handout.id !== id && handout.title.trim().toLowerCase() === name.toLowerCase()
+  );
+  if (duplicate) throw new Error(`“${duplicate.title}” is already in the worksheet list.`);
+  const next = { ...handouts[index], title: name };
+  handouts[index] = next;
+  writeHandouts(handouts);
+  return next;
+}
+
+export function removeGradebookWorksheetHandout(id: string) {
+  if (!isGradebookWorksheetHandoutId(id)) return;
+  writeHandouts(readHandouts().filter((handout) => handout.id !== id));
 }
 
 /** Saved Worksheet Generator sheets, paper handouts, and worksheets already graded. */

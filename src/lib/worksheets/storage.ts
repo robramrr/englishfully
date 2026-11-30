@@ -50,13 +50,39 @@ function writeAll(sheets: SavedWorksheet[]) {
 }
 
 export function listSavedWorksheets(): SavedWorksheetSummary[] {
-  return readAll()
-    .map((sheet) => ({
-      id: sheet.id,
-      savedAt: typeof sheet.savedAt === 'string' ? sheet.savedAt : '',
-      title: sheet.title || 'Worksheet',
-    }))
-    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]') as unknown;
+    if (!Array.isArray(raw)) return [];
+    const summaries: SavedWorksheetSummary[] = [];
+    for (const entry of raw) {
+      if (!entry || typeof entry !== 'object') continue;
+      const record = entry as {
+        id?: unknown;
+        title?: unknown;
+        savedAt?: unknown;
+        header?: { title?: unknown; masthead?: unknown };
+      };
+      if (typeof record.id !== 'string' || !record.id.trim()) continue;
+      const headerTitle =
+        record.header && typeof record.header.title === 'string' ? record.header.title : '';
+      const headerMasthead =
+        record.header && typeof record.header.masthead === 'string' ? record.header.masthead : '';
+      const title =
+        (typeof record.title === 'string' ? record.title.trim() : '') ||
+        headerTitle.trim() ||
+        headerMasthead.trim() ||
+        'Worksheet';
+      summaries.push({
+        id: record.id,
+        savedAt: typeof record.savedAt === 'string' ? record.savedAt : '',
+        title,
+      });
+    }
+    return summaries.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  } catch {
+    return [];
+  }
 }
 
 export function loadSavedWorksheet(id: string): SavedWorksheet | null {

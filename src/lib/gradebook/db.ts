@@ -1152,6 +1152,52 @@ export async function deleteGradeEntry(
   return (result.rowCount ?? 0) > 0;
 }
 
+export async function renameWorksheetGradeEntries(
+  taskId: string,
+  taskTitle: string,
+  teacherId: string = DEFAULT_TEACHER_ID
+): Promise<number> {
+  await ensureGradebookSchema();
+  const id = taskId.trim();
+  const title = taskTitle.trim().slice(0, 120);
+  if (!id.startsWith('handout_')) throw new Error('Only an added worksheet can be renamed here.');
+  if (!title) throw new Error('Enter a worksheet title');
+  const result = await sql`
+    UPDATE gradebook_entries
+    SET task_title = ${title}, updated_at = NOW()
+    WHERE teacher_id = ${teacherId}
+      AND tool = 'worksheets'
+      AND task_id = ${id}
+  `;
+  return result.rowCount ?? 0;
+}
+
+export async function deleteWorksheetGradeEntriesForClass(params: {
+  taskId: string;
+  classId: string;
+  schoolYear: string;
+  semester: GradebookSemester;
+  teacherId?: string;
+}): Promise<number> {
+  await ensureGradebookSchema();
+  const taskId = params.taskId.trim();
+  const classId = params.classId.trim();
+  const schoolYear = params.schoolYear.trim();
+  if (!taskId.startsWith('handout_')) throw new Error('Only an added worksheet can be removed here.');
+  if (!classId) throw new Error('Class is required');
+  if (!schoolYear) throw new Error('School year is required');
+  const result = await sql`
+    DELETE FROM gradebook_entries
+    WHERE teacher_id = ${params.teacherId || DEFAULT_TEACHER_ID}
+      AND tool = 'worksheets'
+      AND task_id = ${taskId}
+      AND class_id = ${classId}
+      AND school_year = ${schoolYear}
+      AND semester = ${params.semester}
+  `;
+  return result.rowCount ?? 0;
+}
+
 export async function getSpeakSubmissionNumbersForTask(
   taskId: string,
   classLabel: string
