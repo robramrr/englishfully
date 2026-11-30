@@ -203,7 +203,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
         }
       `}</style>
 
-      <div className="no-print bg-[var(--comic-light)] px-4 py-6 text-center space-y-3">
+      <div className="no-print bg-[var(--comic-light)] px-4 py-6 text-center">
         <div className="flex flex-wrap justify-center gap-3">
           <Link href={backHref}>
             <ComicButton variant="accent" size="sm">
@@ -255,12 +255,6 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
             </label>
           ) : null}
         </div>
-        {allTasksOnly ? (
-          <ComicText className="font-bold text-sm">
-            Use Print → Save as PDF for a clean gradebook export (toolbar controls are hidden when
-            printing).
-          </ComicText>
-        ) : null}
       </div>
 
       <main className="print-page max-w-4xl mx-auto px-6 py-8">
