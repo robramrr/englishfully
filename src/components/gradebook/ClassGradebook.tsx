@@ -37,6 +37,7 @@ import {
   taskKey,
   clampFailPoints,
   clampPassPercent,
+  clampPoints,
 } from '@/lib/gradebook/types';
 import { downloadAllGradedTasksExcel } from '@/lib/gradebook/exportExcel';
 import {
@@ -124,7 +125,9 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   const [applyingCutoff, setApplyingCutoff] = useState(false);
   const [bulkCorrect, setBulkCorrect] = useState('');
   const [bulkTotal, setBulkTotal] = useState('');
+  const [bulkPoints, setBulkPoints] = useState('');
   const [applyingTestScore, setApplyingTestScore] = useState(false);
+  const [applyingPoints, setApplyingPoints] = useState(false);
   const [clearingScores, setClearingScores] = useState(false);
   const [draftScores, setDraftScores] = useState<Record<string, string>>({});
   const [draftCorrect, setDraftCorrect] = useState<Record<string, string>>({});
@@ -831,6 +834,67 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     }
   }
 
+  async function applyPointsToAll() {
+    if (!selectedTask || !settings || tool !== 'worksheets') return;
+
+    const raw = bulkPoints.trim();
+    if (raw === '' || !/^\d+(\.\d+)?$/.test(raw)) {
+      setError('Enter the points to apply to every student.');
+      return;
+    }
+
+    const max = Number(maxPoints) || DEFAULT_MAX_POINTS;
+    const points = clampPoints(Number(raw), max);
+    if (seats.length === 0) {
+      setError('The roster is empty.');
+      return;
+    }
+
+    setBulkPoints(String(points));
+    setApplyingPoints(true);
+    setError('');
+
+    const nextScores: Record<string, string> = {};
+    for (const seat of seats) {
+      nextScores[seat.student_number] = String(points);
+    }
+    setDraftScores((prev) => ({ ...prev, ...nextScores }));
+
+    try {
+      for (const seat of seats) {
+        const response = await fetch('/api/gradebook/entries', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            school_year: schoolYear || settings.school_year,
+            semester,
+            class_id: classId,
+            class_label: classLabel,
+            student_number: seat.student_number,
+            tool,
+            task_id: selectedTask.id,
+            task_title: selectedTask.title,
+            points,
+            max_points: max,
+            test_correct: null,
+            test_total: null,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || `Failed to update #${seat.student_number}`);
+        }
+      }
+
+      await loadClass();
+      setMessage(`Applied ${points}/${max} to all ${seats.length} students.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to apply points');
+    } finally {
+      setApplyingPoints(false);
+    }
+  }
+
   async function clearAllScoresForTask() {
     if (!selectedTask || !settings) return;
 
@@ -1167,6 +1231,43 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             </div>
             </>
           ) : null}
+          {tool === 'worksheets' ? (
+            <div className="md:col-span-3">
+              <ComicText className="font-bold mb-1 text-sm inline-flex items-center gap-2">
+                Points (apply to all)
+                <EditorInfo text="Sets this score for every student on the selected worksheet. Points above the max are saved as the max. You can still change one student afterward." />
+              </ComicText>
+              <div className="flex flex-wrap gap-2 items-center">
+                <input
+                  className="comic-input w-24"
+                  value={bulkPoints}
+                  onChange={(event) => setBulkPoints(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void applyPointsToAll();
+                  }}
+                  inputMode="decimal"
+                  placeholder={maxPoints || String(DEFAULT_MAX_POINTS)}
+                  disabled={applyingPoints || clearingScores || !selectedTask}
+                  aria-label="Points to apply to all students"
+                />
+                <span className="text-sm font-bold">/ {maxPoints || DEFAULT_MAX_POINTS}</span>
+                <ComicButton
+                  type="button"
+                  variant="success"
+                  size="sm"
+                  disabled={
+                    applyingPoints ||
+                    clearingScores ||
+                    !selectedTask ||
+                    seats.length === 0
+                  }
+                  onClick={() => void applyPointsToAll()}
+                >
+                  {applyingPoints ? 'Applying…' : 'Apply to all'}
+                </ComicButton>
+              </div>
+            </div>
+          ) : null}
           {isListen ? (
             <div className="md:col-span-2 xl:col-span-5">
               <ComicText className="font-bold mb-1 text-sm inline-flex items-center gap-2">
@@ -1450,7 +1551,11 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
                             <input
                               className="comic-input w-20"
                               value={draftScores[seat.student_number] ?? ''}
-                              disabled={!selectedTask || savingNumber === seat.student_number}
+                              disabled={
+                                !selectedTask ||
+                                applyingPoints ||
+                                savingNumber === seat.student_number
+                              }
                               onChange={(event) =>
                                 setDraftScores((prev) => ({
                                   ...prev,
