@@ -10,8 +10,6 @@ import ComicText from '../../../components/ComicText';
 import ComicTitle from '../../../components/ComicTitle';
 import Footer from '../../../components/Footer';
 import CreateTaskForm from '../../../components/speak-and-submit/CreateTaskForm';
-import TeacherSettings from '../../../components/speak-and-submit/TeacherSettings';
-import StudentEntrySettings from '../../../components/speak-and-submit/StudentEntrySettings';
 import TaskList from '../../../components/speak-and-submit/TaskList';
 import TeacherAuthGate from '../../../components/speak-and-submit/TeacherAuthGate';
 import type { SpeakTask } from '@/lib/speak-and-submit/types';
@@ -56,9 +54,18 @@ export default function SpeakAndSubmitPage() {
             </Link>
           </div>
 
-          <TeacherSettings />
-
-          <StudentEntrySettings />
+          <ComicCard className="comic-shadow-xl">
+            <ComicText className="text-[var(--comic-dark)] font-bold">
+              Teacher name, how students sign in, and your class list are in the Gradebook.
+            </ComicText>
+            <div className="mt-4">
+              <Link href="/teacher-resources/gradebook">
+                <ComicButton variant="secondary" size="sm">
+                  Open Gradebook settings
+                </ComicButton>
+              </Link>
+            </div>
+          </ComicCard>
 
           <CreateTaskForm
             onCreated={() => {

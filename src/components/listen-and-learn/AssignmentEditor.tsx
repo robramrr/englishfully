@@ -1215,12 +1215,16 @@ export default function AssignmentEditor({
               <div className="space-y-2 md:col-span-2">
                 <ComicText className="font-black">Classes who can earn makeup</ComicText>
                 <ComicText className="text-sm text-[var(--comic-dark)]">
-                  Leave all unchecked for every class. Or pick specific classes (from Speak &amp;
-                  Submit class list).
+                  Leave all unchecked for every class. Or pick specific classes from your Gradebook
+                  class list.
                 </ComicText>
                 {speakClasses.length === 0 ? (
                   <ComicText className="text-sm font-bold text-[var(--comic-dark)]">
-                    No classes found yet. Add classes in Speak &amp; Submit settings.
+                    No classes found yet. Add them in{' '}
+                    <Link href="/teacher-resources/gradebook" className="underline font-black">
+                      Gradebook student entry settings
+                    </Link>
+                    .
                   </ComicText>
                 ) : (
                   <div className="flex flex-wrap gap-3">

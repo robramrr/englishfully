@@ -70,7 +70,7 @@ export default function TeacherSettings() {
         </span>
       </ComicTitle>
       <ComicText className="text-[var(--comic-dark)] font-bold mb-6">
-        Enter your name so it&apos;s saved for your Speak &amp; Submit account.
+        Enter your name. It appears on printed handouts and is the default teacher name on new assignments.
       </ComicText>
 
       <form onSubmit={handleSave} className="space-y-6 text-left">

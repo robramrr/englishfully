@@ -20,7 +20,7 @@ const NAME_MODE_OPTIONS: Array<{ value: NameMode; label: string; icon: IconDefin
   { value: 'first_last', label: 'First & last name (2 fields)', icon: faUser },
 ];
 
-export default function StudentEntrySettings() {
+export default function StudentEntrySettings({ onSaved }: { onSaved?: () => void }) {
   const [nameMode, setNameMode] = useState<NameMode>('nickname');
   const [studentLetterEnabled, setStudentLetterEnabled] = useState(false);
   const [classes, setClasses] = useState<ClassDraft[]>([]);
@@ -97,6 +97,7 @@ export default function StudentEntrySettings() {
         }))
       );
       setSaved(true);
+      onSaved?.();
     } catch {
       setError('Failed to save settings.');
     } finally {
@@ -118,7 +119,7 @@ export default function StudentEntrySettings() {
         ⚙️ Student entry settings
       </ComicTitle>
       <ComicText className="text-[var(--comic-dark)] font-bold mb-6">
-        Configure how students identify themselves on the speak page. These settings are saved and reused for all tasks.
+        Choose how students identify themselves, and add the classes that show up in the gradebook. These settings are shared by Speak &amp; Submit, projects, and listening tasks.
       </ComicText>
 
       <form onSubmit={handleSave} className="space-y-8 text-left">

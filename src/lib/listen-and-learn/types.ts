@@ -301,7 +301,7 @@ export interface PublicLearnAssignment {
   randomize_answers: boolean;
   vocabulary_audio_enabled: boolean;
   captions_enabled: boolean;
-  /** Same student entry settings as Speak & Submit (nickname/class/ID). */
+  /** Student entry settings (nickname/class/ID), edited from the Gradebook. */
   entry_config: SpeakEntryConfig;
   vocabulary: Array<{
     id: string;

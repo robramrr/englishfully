@@ -272,8 +272,7 @@ export default function StudentGradeLookup({ schoolSlug, showHero = false }: Stu
           </ComicText>
         ) : classes.length === 0 ? (
           <ComicText className="font-bold text-[var(--comic-dark)] text-center">
-            No classes are set up yet. Ask your teacher to add classes in Speak &amp; Submit
-            settings.
+            No classes are set up yet. Ask your teacher to add classes in the Gradebook.
           </ComicText>
         ) : (
           <form className="space-y-4" onSubmit={(event) => void handleLookup(event)}>

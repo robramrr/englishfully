@@ -13,6 +13,8 @@ import type {
   GradebookSettings,
 } from '@/lib/gradebook/types';
 import { formatPercent, normalizeGradesSlug } from '@/lib/gradebook/types';
+import TeacherSettings from '../speak-and-submit/TeacherSettings';
+import StudentEntrySettings from '../speak-and-submit/StudentEntrySettings';
 
 export default function GradebookHome() {
   const [settings, setSettings] = useState<GradebookSettings | null>(null);
@@ -280,11 +282,6 @@ export default function GradebookHome() {
             ← Back to Teacher Resources
           </ComicButton>
         </Link>
-        <Link href="/teacher-resources/speak-and-submit">
-          <ComicButton variant="secondary" size="sm">
-            Speak &amp; Submit classes
-          </ComicButton>
-        </Link>
         {studentGradesPath ? (
           <Link href={studentGradesPath} target="_blank">
             <ComicButton variant="warning" size="sm">
@@ -293,6 +290,14 @@ export default function GradebookHome() {
           </Link>
         ) : null}
       </div>
+
+      <TeacherSettings />
+
+      <StudentEntrySettings
+        onSaved={() => {
+          void loadOverview(semester, schoolYear, { preserveDisplayFields: true });
+        }}
+      />
 
       <ComicCard className="comic-shadow-xl">
         <ComicTitle level={3} className="mb-4 text-[var(--comic-primary)]">
@@ -582,7 +587,7 @@ export default function GradebookHome() {
           Classes
         </ComicTitle>
         <ComicText className="mb-6 text-[var(--comic-dark)]">
-          Classes come from your Speak &amp; Submit settings. Open a class to enter grades and set
+          Classes come from Student entry settings above. Open a class to enter grades and set
           each student’s 5-digit roll number.
           {studentGradesPath ? (
             <>
@@ -601,16 +606,9 @@ export default function GradebookHome() {
         {!loaded ? (
           <ComicText className="font-bold">Loading classes…</ComicText>
         ) : classes.length === 0 ? (
-          <div className="space-y-4">
-            <ComicText className="font-bold text-[var(--comic-dark)]">
-              No classes found. Add classes in Speak &amp; Submit settings first.
-            </ComicText>
-            <Link href="/teacher-resources/speak-and-submit">
-              <ComicButton variant="secondary" size="sm">
-                Open Speak &amp; Submit Settings
-              </ComicButton>
-            </Link>
-          </div>
+          <ComicText className="font-bold text-[var(--comic-dark)]">
+            No classes found. Add classes in Student entry settings above.
+          </ComicText>
         ) : (
           <div className="grid md:grid-cols-2 gap-4">
             {classes.map((classItem) => (
