@@ -58,6 +58,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [includeAllGradedTasks, setIncludeAllGradedTasks] = useState(false);
+  const [includeRunningTotal, setIncludeRunningTotal] = useState(false);
 
   const loadClass = useCallback(async () => {
     const params = new URLSearchParams();
@@ -233,6 +234,16 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
               All graded tasks
             </label>
           ) : null}
+          {!allTasksOnly ? (
+            <label className="inline-flex items-center gap-2 font-bold text-[var(--comic-dark)]">
+              <input
+                type="checkbox"
+                checked={includeRunningTotal}
+                onChange={(event) => setIncludeRunningTotal(event.target.checked)}
+              />
+              Running total
+            </label>
+          ) : null}
         </div>
         {allTasksOnly ? (
           <ComicText className="font-bold text-sm">
@@ -289,7 +300,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
                   ) : (
                     <th className="py-2 pr-3">Score</th>
                   )}
-                  <th className="py-2">Running total</th>
+                  {includeRunningTotal ? <th className="py-2">Running total</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -336,14 +347,16 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
                             : '—'}
                         </td>
                       )}
-                      <td className="py-1.5 font-bold">
-                        {seat.total_possible > 0
-                          ? `${seat.total_earned}/${seat.total_possible} (${formatPercent(
-                              seat.total_earned,
-                              seat.total_possible
-                            )})`
-                          : '—'}
-                      </td>
+                      {includeRunningTotal ? (
+                        <td className="py-1.5 font-bold">
+                          {seat.total_possible > 0
+                            ? `${seat.total_earned}/${seat.total_possible} (${formatPercent(
+                                seat.total_earned,
+                                seat.total_possible
+                              )})`
+                            : '—'}
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}
