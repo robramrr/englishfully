@@ -316,11 +316,17 @@ export function buildStudentRoster(
 ): string[] {
   const seats: string[] = [];
   const max = Math.min(99, Math.max(1, maxStudentNumber));
-  for (let number = 1; number <= max; number += 1) {
-    if (letterEnabled) {
-      seats.push(`${number}A`, `${number}B`);
-    } else {
+  if (!letterEnabled) {
+    for (let number = 1; number <= max; number += 1) {
       seats.push(String(number));
+    }
+    return seats;
+  }
+
+  // 1A, 2A, 3A… then 1B, 2B, 3B…
+  for (const letter of ['A', 'B']) {
+    for (let number = 1; number <= max; number += 1) {
+      seats.push(`${number}${letter}`);
     }
   }
   return seats;
