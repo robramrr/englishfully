@@ -25,6 +25,7 @@ import {
   clampPoints,
   formatPercent,
   getCurrentSchoolYear,
+  clampFailPoints,
   gradePointsFromTestScore,
   isValidGradesSlug,
   isValidRollNumber,
@@ -108,6 +109,10 @@ export async function ensureGradebookSchema(): Promise<void> {
       await sql`
         CREATE INDEX IF NOT EXISTS idx_gradebook_roster_roll
         ON gradebook_roster(teacher_id, class_id, roll_number)
+      `;
+      await sql`
+        ALTER TABLE gradebook_roster
+        ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT ''
       `;
       await sql`
         ALTER TABLE gradebook_settings
@@ -618,7 +623,7 @@ export async function repairOrphanedGradebookClassIds(
       }
 
       const { rows: orphanRoster } = await sql`
-        SELECT id, student_number, roll_number
+        SELECT id, student_number, roll_number, display_name
         FROM gradebook_roster
         WHERE teacher_id = ${teacherId}
           AND class_id = ${oldId}
@@ -627,13 +632,14 @@ export async function repairOrphanedGradebookClassIds(
       for (const row of orphanRoster) {
         const studentNumber = normalizeStudentNumber(String(row.student_number ?? ''));
         const orphanRoll = normalizeRollNumber(row.roll_number);
+        const orphanName = String(row.display_name ?? '').trim();
         if (!studentNumber) {
           await sql`DELETE FROM gradebook_roster WHERE id = ${row.id}`;
           continue;
         }
 
         const { rows: currentRoster } = await sql`
-          SELECT id, roll_number
+          SELECT id, roll_number, display_name
           FROM gradebook_roster
           WHERE teacher_id = ${teacherId}
             AND class_id = ${classOption.id}
@@ -652,15 +658,17 @@ export async function repairOrphanedGradebookClassIds(
         }
 
         const currentRoll = normalizeRollNumber(currentRoster[0].roll_number);
-        if (!currentRoll && orphanRoll) {
+        const currentName = String(currentRoster[0].display_name ?? '').trim();
+        if ((!currentRoll && orphanRoll) || (!currentName && orphanName)) {
           await sql`
             UPDATE gradebook_roster
-            SET roll_number = ${orphanRoll},
+            SET roll_number = ${currentRoll || orphanRoll},
+                display_name = ${currentName || orphanName},
                 class_label = ${label},
                 updated_at = NOW()
             WHERE id = ${currentRoster[0].id}
           `;
-          rollsRestored += 1;
+          if (!currentRoll && orphanRoll) rollsRestored += 1;
         }
 
         await sql`DELETE FROM gradebook_roster WHERE id = ${row.id}`;
@@ -880,7 +888,7 @@ export async function getClassGradebook(
     }
   }
 
-  const rollByStudent = await getClassRollMap(classId, teacherId);
+  const rosterByStudent = await getClassRosterMap(classId, teacherId);
 
   // Backfill makeup credits that passed Learn but never wrote a gradebook row.
   // Student lookup skips this class-wide pass (it has its own seat-scoped backfill).
@@ -985,11 +993,13 @@ export async function getClassGradebook(
       entriesByTask[taskKey(entry.tool, entry.task_id)] = entry;
       totalEarned += entry.points;
     }
-    const roll = rollByStudent.get(studentNumber) || '';
+    const rosterProfile = rosterByStudent.get(studentNumber);
+    const rosterName = rosterProfile?.display_name || '';
+    const roll = rosterProfile?.roll_number || '';
     const hasAnyGrade = seatEntries.length > 0;
     return {
       student_number: studentNumber,
-      display_name: nameByStudent.get(studentNumber) ?? null,
+      display_name: rosterName || nameByStudent.get(studentNumber) || null,
       roll_number: roll || null,
       entries_by_task: entriesByTask,
       total_earned: totalEarned,
@@ -1053,7 +1063,14 @@ export async function upsertGradeEntry(
     testTotal > 0
   ) {
     const passPercent = clampPassPercent(payload.pass_percent);
-    points = gradePointsFromTestScore(testCorrect, testTotal, maxPoints, passPercent);
+    const failPoints = clampFailPoints(payload.fail_points ?? 0, maxPoints);
+    points = gradePointsFromTestScore(
+      testCorrect,
+      testTotal,
+      maxPoints,
+      passPercent,
+      failPoints
+    );
   }
 
   const studentNumber = normalizeStudentNumber(payload.student_number);
@@ -1147,21 +1164,24 @@ export async function getSpeakSubmissionNumbersForTask(
   return Array.from(submitted);
 }
 
-async function getClassRollMap(
+async function getClassRosterMap(
   classId: string,
   teacherId: string = DEFAULT_TEACHER_ID
-): Promise<Map<string, string>> {
+): Promise<Map<string, { roll_number: string; display_name: string }>> {
   await ensureGradebookSchema();
   const { rows } = await sql`
-    SELECT student_number, roll_number
+    SELECT student_number, roll_number, display_name
     FROM gradebook_roster
     WHERE teacher_id = ${teacherId} AND class_id = ${classId}
   `;
-  const map = new Map<string, string>();
+  const map = new Map<string, { roll_number: string; display_name: string }>();
   for (const row of rows) {
     const number = normalizeStudentNumber(String(row.student_number ?? ''));
-    const roll = normalizeRollNumber(row.roll_number);
-    if (number && roll) map.set(number, roll);
+    if (!number) continue;
+    map.set(number, {
+      roll_number: normalizeRollNumber(row.roll_number),
+      display_name: String(row.display_name ?? '').trim(),
+    });
   }
   return map;
 }
@@ -1169,21 +1189,25 @@ async function getClassRollMap(
 export async function upsertRosterRoll(
   payload: UpsertRosterRollPayload,
   teacherId: string = DEFAULT_TEACHER_ID
-): Promise<{ student_number: string; roll_number: string | null }> {
+): Promise<{ student_number: string; roll_number: string | null; display_name: string | null }> {
   await ensureGradebookSchema();
   const classId = String(payload.class_id || '').trim();
   const classLabel = String(payload.class_label || '').trim();
   const studentNumber = normalizeStudentNumber(String(payload.student_number || ''));
+  const updateRoll = payload.roll_number !== undefined;
+  const updateName = payload.display_name !== undefined;
   const rollNumber = normalizeRollNumber(payload.roll_number);
+  const displayName = String(payload.display_name ?? '').trim().slice(0, 80);
 
   if (!classId) throw new Error('Class is required');
   if (!studentNumber) throw new Error('Student number is required');
-  if (rollNumber && !isValidRollNumber(rollNumber)) {
+  if (!updateRoll && !updateName) throw new Error('Nothing to save');
+  if (updateRoll && rollNumber && !isValidRollNumber(rollNumber)) {
     throw new Error('Roll number must be exactly 5 digits');
   }
 
   // Prevent two seats in the same class from sharing a roll number.
-  if (rollNumber) {
+  if (updateRoll && rollNumber) {
     const { rows: conflicts } = await sql`
       SELECT student_number FROM gradebook_roster
       WHERE teacher_id = ${teacherId}
@@ -1198,29 +1222,69 @@ export async function upsertRosterRoll(
   }
 
   const id = nanoid(21);
-  await sql`
-    INSERT INTO gradebook_roster (
-      id, teacher_id, class_id, class_label, student_number, roll_number, updated_at
-    )
-    VALUES (
-      ${id},
-      ${teacherId},
-      ${classId},
-      ${classLabel},
-      ${studentNumber},
-      ${rollNumber},
-      NOW()
-    )
-    ON CONFLICT (teacher_id, class_id, student_number)
-    DO UPDATE SET
-      class_label = EXCLUDED.class_label,
-      roll_number = EXCLUDED.roll_number,
-      updated_at = NOW()
+  if (updateRoll && updateName) {
+    await sql`
+      INSERT INTO gradebook_roster (
+        id, teacher_id, class_id, class_label, student_number, roll_number, display_name, updated_at
+      )
+      VALUES (
+        ${id}, ${teacherId}, ${classId}, ${classLabel}, ${studentNumber},
+        ${rollNumber}, ${displayName}, NOW()
+      )
+      ON CONFLICT (teacher_id, class_id, student_number)
+      DO UPDATE SET
+        class_label = EXCLUDED.class_label,
+        roll_number = EXCLUDED.roll_number,
+        display_name = EXCLUDED.display_name,
+        updated_at = NOW()
+    `;
+  } else if (updateRoll) {
+    await sql`
+      INSERT INTO gradebook_roster (
+        id, teacher_id, class_id, class_label, student_number, roll_number, display_name, updated_at
+      )
+      VALUES (
+        ${id}, ${teacherId}, ${classId}, ${classLabel}, ${studentNumber},
+        ${rollNumber}, '', NOW()
+      )
+      ON CONFLICT (teacher_id, class_id, student_number)
+      DO UPDATE SET
+        class_label = EXCLUDED.class_label,
+        roll_number = EXCLUDED.roll_number,
+        updated_at = NOW()
+    `;
+  } else {
+    await sql`
+      INSERT INTO gradebook_roster (
+        id, teacher_id, class_id, class_label, student_number, roll_number, display_name, updated_at
+      )
+      VALUES (
+        ${id}, ${teacherId}, ${classId}, ${classLabel}, ${studentNumber},
+        '', ${displayName}, NOW()
+      )
+      ON CONFLICT (teacher_id, class_id, student_number)
+      DO UPDATE SET
+        class_label = EXCLUDED.class_label,
+        display_name = EXCLUDED.display_name,
+        updated_at = NOW()
+    `;
+  }
+
+  const { rows } = await sql`
+    SELECT student_number, roll_number, display_name
+    FROM gradebook_roster
+    WHERE teacher_id = ${teacherId}
+      AND class_id = ${classId}
+      AND student_number = ${studentNumber}
+    LIMIT 1
   `;
 
+  const saved = rows[0];
+  const savedName = String(saved?.display_name ?? '').trim();
   return {
     student_number: studentNumber,
-    roll_number: rollNumber || null,
+    roll_number: normalizeRollNumber(saved?.roll_number) || null,
+    display_name: savedName || null,
   };
 }
 
@@ -1273,7 +1337,7 @@ export async function lookupStudentGrades(params: {
       : settings.roll_lookup_open;
 
   const { rows: rosterRows } = await sql`
-    SELECT roll_number, class_label
+    SELECT roll_number, class_label, display_name
     FROM gradebook_roster
     WHERE teacher_id = ${teacherId}
       AND class_id = ${classId}
@@ -1282,6 +1346,7 @@ export async function lookupStudentGrades(params: {
   `;
   const roster = rosterRows[0];
   const rosterRoll = roster ? normalizeRollNumber(roster.roll_number) : '';
+  const rosterName = String(roster?.display_name ?? '').trim() || null;
 
   if (!openLookup) {
     if (!roster || rosterRoll !== rollNumber) {
@@ -1464,7 +1529,7 @@ export async function lookupStudentGrades(params: {
       if (!seat) {
         seat = {
           student_number: studentNumber,
-          display_name: null,
+          display_name: rosterName,
           roll_number: rosterRoll || null,
           entries_by_task: loaded.entriesByTask,
           total_earned: loaded.totalEarned,
@@ -1494,7 +1559,7 @@ export async function lookupStudentGrades(params: {
       if (!seat) {
         seat = {
           student_number: studentNumber,
-          display_name: null,
+          display_name: rosterName,
           roll_number: rosterRoll || null,
           entries_by_task: {},
           total_earned: 0,
@@ -1507,7 +1572,7 @@ export async function lookupStudentGrades(params: {
   if (!seat) {
     seat = {
       student_number: studentNumber,
-      display_name: null,
+      display_name: rosterName,
       roll_number: rosterRoll || null,
       entries_by_task: {},
       total_earned: 0,

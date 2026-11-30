@@ -10,6 +10,7 @@ import ComicButton from '../ComicButton';
 import ComicCard from '../ComicCard';
 import ComicText from '../ComicText';
 import ComicTitle from '../ComicTitle';
+import EditorInfo from '../presentation/EditorInfo';
 import type {
   GradebookSeat,
   GradebookSemester,
@@ -22,6 +23,7 @@ import {
   DEFAULT_MAX_POINTS,
   GRADEBOOK_TOOL_LABELS,
   GRADEBOOK_TOOL_PATHS,
+  LISTEN_FAIL_POINTS,
   LISTEN_PASS_PERCENT,
   compareStudentNumbersByLetter,
   gradebookTaskEditorPath,
@@ -33,6 +35,7 @@ import {
   runningTotalHighlightClass,
   taskAppliesToGradebookClass,
   taskKey,
+  clampFailPoints,
   clampPassPercent,
 } from '@/lib/gradebook/types';
 import { downloadAllGradedTasksExcel } from '@/lib/gradebook/exportExcel';
@@ -112,6 +115,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [maxPoints, setMaxPoints] = useState(String(DEFAULT_MAX_POINTS));
   const [passPercent, setPassPercent] = useState(String(LISTEN_PASS_PERCENT));
+  const [failPoints, setFailPoints] = useState(String(LISTEN_FAIL_POINTS));
   const [applyingCutoff, setApplyingCutoff] = useState(false);
   const [bulkCorrect, setBulkCorrect] = useState('');
   const [bulkTotal, setBulkTotal] = useState('');
@@ -121,7 +125,9 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   const [draftCorrect, setDraftCorrect] = useState<Record<string, string>>({});
   const [draftTotal, setDraftTotal] = useState<Record<string, string>>({});
   const [draftRolls, setDraftRolls] = useState<Record<string, string>>({});
+  const [draftNames, setDraftNames] = useState<Record<string, string>>({});
   const [savingRollNumber, setSavingRollNumber] = useState<string | null>(null);
+  const [savingNameNumber, setSavingNameNumber] = useState<string | null>(null);
   const [submittedNumbers, setSubmittedNumbers] = useState<Set<string>>(new Set());
 
   const allGradedTaskSeats = useMemo(
@@ -166,6 +172,10 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   const defaultTestTotal = selectedTask?.question_count ?? null;
   const isListen = tool === 'listen_and_answer';
   const activePassPercent = clampPassPercent(passPercent);
+  const activeFailPoints = clampFailPoints(
+    failPoints,
+    Number(maxPoints) || DEFAULT_MAX_POINTS
+  );
 
   const loadClass = useCallback(async () => {
     const params = new URLSearchParams();
@@ -186,10 +196,13 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     setTaskColumns(data.task_columns || []);
     setAvailableTasks(data.available_tasks || []);
     const nextRolls: Record<string, string> = {};
+    const nextNames: Record<string, string> = {};
     for (const seat of (data.seats || []) as GradebookSeat[]) {
       nextRolls[seat.student_number] = seat.roll_number || '';
+      nextNames[seat.student_number] = seat.display_name || '';
     }
     setDraftRolls(nextRolls);
+    setDraftNames(nextNames);
     if (!schoolYear && data.settings.school_year) {
       setSchoolYear(data.settings.school_year);
     }
@@ -381,6 +394,50 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     }
   }
 
+  async function saveDisplayName(studentNumber: string, rawValue: string) {
+    const name = rawValue.trim().slice(0, 80);
+    setDraftNames((prev) => ({ ...prev, [studentNumber]: name }));
+    const current =
+      seats.find((seat) => seat.student_number === studentNumber)?.display_name || '';
+    if (name === current) return;
+
+    setSavingNameNumber(studentNumber);
+    setError('');
+    try {
+      const response = await fetch('/api/gradebook/roster', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          class_id: classId,
+          class_label: classLabel,
+          student_number: studentNumber,
+          display_name: name,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Failed to save name');
+      const savedName = String(data.roster?.display_name || '').trim();
+      setSeats((prev) =>
+        prev.map((seat) =>
+          seat.student_number === studentNumber
+            ? { ...seat, display_name: savedName || null }
+            : seat
+        )
+      );
+      setDraftNames((prev) => ({ ...prev, [studentNumber]: savedName }));
+      setMessage(
+        savedName
+          ? `Saved name for #${studentNumber}`
+          : `Cleared name for #${studentNumber}`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save name');
+      setDraftNames((prev) => ({ ...prev, [studentNumber]: current }));
+    } finally {
+      setSavingNameNumber(null);
+    }
+  }
+
   async function saveScore(studentNumber: string, rawValue: string) {
     if (!selectedTask || !settings || isListen) return;
     const trimmed = rawValue.trim();
@@ -460,7 +517,8 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     ];
     const max = Number(maxPoints) || DEFAULT_MAX_POINTS;
     const cutoff = clampPassPercent(passPercent);
-    const autoPoints = gradePointsFromTestScore(correct, total, max, cutoff);
+    const fail = clampFailPoints(failPoints, max);
+    const autoPoints = gradePointsFromTestScore(correct, total, max, cutoff, fail);
     const percent = getTestPercent(correct, total);
 
     // Skip no-op saves so clearing/editing isn't fought by a reload loop
@@ -494,6 +552,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
           test_correct: correct,
           test_total: total,
           pass_percent: cutoff,
+          fail_points: fail,
         }),
       });
       const data = await response.json();
@@ -503,7 +562,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
         [studentNumber]: String(data.entry.points),
       }));
       setMessage(
-        `Saved #${studentNumber}: test ${correct}/${total} (${Math.round(percent ?? 0)}%) → grade points ${data.entry.points}/${data.entry.max_points} (pass ≥${cutoff}%)`
+        `Saved #${studentNumber}: test ${correct}/${total} (${Math.round(percent ?? 0)}%) → grade points ${data.entry.points}/${data.entry.max_points}`
       );
       await loadClass();
     } catch (err) {
@@ -524,13 +583,14 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     }
   }
 
-  async function applyCutoffToSavedScores(nextCutoffRaw?: string) {
+  async function applyCutoffToSavedScores(nextCutoffRaw?: string, nextFailRaw?: string) {
     if (!selectedTask || !settings || !isListen) return;
 
     const cutoff = clampPassPercent(nextCutoffRaw ?? passPercent);
-    setPassPercent(String(cutoff));
-
     const max = Number(maxPoints) || DEFAULT_MAX_POINTS;
+    const fail = clampFailPoints(nextFailRaw ?? failPoints, max);
+    setPassPercent(String(cutoff));
+    setFailPoints(String(fail));
     const toUpdate = seats.filter((seat) => {
       const entry = seat.entries_by_task[activeTaskKey];
       return (
@@ -543,7 +603,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
 
     if (toUpdate.length === 0) {
       setMessage(
-        `Pass cutoff set to ${cutoff}%. Enter or update test scores to apply it — no saved Listen scores to recalculate yet.`
+        `Pass cutoff ${cutoff}% and fail points ${fail}. Enter a test score to apply them.`
       );
       return;
     }
@@ -562,7 +622,8 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
           entry.test_correct,
           entry.test_total,
           max,
-          cutoff
+          cutoff,
+          fail
         );
         updated += 1;
         if (nextPoints === entry.points && entry.max_points === max) continue;
@@ -585,6 +646,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             test_correct: entry.test_correct,
             test_total: entry.test_total,
             pass_percent: cutoff,
+            fail_points: fail,
           }),
         });
         const data = await response.json();
@@ -596,8 +658,8 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
       await loadClass();
       setMessage(
         changed > 0
-          ? `Applied ${cutoff}% cutoff: updated ${changed} of ${updated} saved test scores.`
-          : `Pass cutoff is ${cutoff}%. All ${updated} saved scores already matched.`
+          ? `Applied ${cutoff}% cutoff and ${fail} fail points: updated ${changed} of ${updated} saved test scores.`
+          : `Pass cutoff ${cutoff}% and fail points ${fail}. Saved scores already matched.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to apply cutoff');
@@ -634,7 +696,8 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
 
     const max = Number(maxPoints) || DEFAULT_MAX_POINTS;
     const cutoff = clampPassPercent(passPercent);
-    const autoPoints = gradePointsFromTestScore(correct, total, max, cutoff);
+    const fail = clampFailPoints(failPoints, max);
+    const autoPoints = gradePointsFromTestScore(correct, total, max, cutoff, fail);
     const percent = getTestPercent(correct, total);
 
     setApplyingTestScore(true);
@@ -671,6 +734,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             test_correct: correct,
             test_total: total,
             pass_percent: cutoff,
+            fail_points: fail,
           }),
         });
         const data = await response.json();
@@ -681,7 +745,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
 
       await loadClass();
       setMessage(
-        `Applied test score ${correct}/${total} (${Math.round(percent ?? 0)}%) to all ${seats.length} students → grade points ${autoPoints}/${max} (pass ≥${cutoff}%).`
+        `Applied test score ${correct}/${total} (${Math.round(percent ?? 0)}%) to all ${seats.length} students → grade points ${autoPoints}/${max}.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to apply test score');
@@ -894,7 +958,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             ) : null}
             {selectedTask ? (
               <Link
-                href={`/teacher-resources/gradebook/${classId}/print?semester=${semester}&tool=${tool}&task_id=${encodeURIComponent(selectedTask.id)}&pass_percent=${encodeURIComponent(passPercent)}&max_points=${encodeURIComponent(maxPoints || String(DEFAULT_MAX_POINTS))}${
+                href={`/teacher-resources/gradebook/${classId}/print?semester=${semester}&tool=${tool}&task_id=${encodeURIComponent(selectedTask.id)}&pass_percent=${encodeURIComponent(passPercent)}&fail_points=${encodeURIComponent(failPoints || String(activeFailPoints))}&max_points=${encodeURIComponent(maxPoints || String(DEFAULT_MAX_POINTS))}${
                   schoolYear || settings?.school_year
                     ? `&school_year=${encodeURIComponent(schoolYear || settings?.school_year || '')}`
                     : ''
@@ -911,7 +975,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
           Set each student’s 5-digit roll number in the Roll # column (used only for the student
           grade lookup page). Speak &amp; Listen tools stay unchanged.
         </ComicText>
-        <div className={`grid gap-4 mb-4 ${isListen ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
+        <div className={`grid gap-4 mb-4 ${isListen ? 'md:grid-cols-2 xl:grid-cols-5' : 'md:grid-cols-3'}`}>
           <div>
             <ComicText className="font-bold mb-1 text-sm">Tool</ComicText>
             <select
@@ -976,6 +1040,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             />
           </div>
           {isListen ? (
+            <>
             <div>
               <ComicText className="font-bold mb-1 text-sm">Pass cutoff (%)</ComicText>
               <div className="flex gap-2 items-center">
@@ -1004,11 +1069,35 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
                 </ComicButton>
               </div>
             </div>
+            <div>
+              <ComicText className="font-bold mb-1 text-sm">Fail points</ComicText>
+              <input
+                className="w-full comic-input"
+                value={failPoints}
+                onChange={(event) => setFailPoints(event.target.value)}
+                onBlur={() => void applyCutoffToSavedScores()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.currentTarget.blur();
+                  }
+                }}
+                inputMode="numeric"
+                placeholder={String(LISTEN_FAIL_POINTS)}
+                disabled={applyingCutoff || applyingTestScore || clearingScores}
+                aria-label="Points if below the pass cutoff"
+              />
+            </div>
+            </>
           ) : null}
           {isListen ? (
-            <div className="md:col-span-2 lg:col-span-4">
-              <ComicText className="font-bold mb-1 text-sm">
+            <div className="md:col-span-2 xl:col-span-5">
+              <ComicText className="font-bold mb-1 text-sm inline-flex items-center gap-2">
                 Test Score (apply to all)
+                <EditorInfo
+                  text={`Test Score is correct / total, like 18/25. At or above the pass cutoff, Grade Points are the max. Below it, they are the fail points (default ${LISTEN_FAIL_POINTS}). Apply to all sets the same score for every student. Clear scores removes saved scores for this task in this class only.${
+                    defaultTestTotal ? ` This task has ${defaultTestTotal} questions.` : ''
+                  }`}
+                />
               </ComicText>
               <div className="flex flex-wrap gap-2 items-center">
                 <input
@@ -1067,17 +1156,15 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
                   {clearingScores ? 'Clearing…' : 'Clear scores'}
                 </ComicButton>
               </div>
-              <ComicText className="text-sm mt-2 text-[var(--comic-dark)]">
-                Clear scores removes every saved score for the selected task in this class only.
-              </ComicText>
             </div>
           ) : null}
         </div>
 
         {tool === 'speak_and_submit' ? (
           <div className="flex flex-wrap gap-3 mb-4">
-            <ComicText className="text-sm">
+            <ComicText className="text-sm inline-flex items-center gap-2">
               Online recordings in this class: {submittedNumbers.size}
+              <EditorInfo text="Enter a score and leave the field to save. Clear the field to remove a grade. In-person Speak completions can be graded here even without a recording." />
             </ComicText>
             <ComicButton
               type="button"
@@ -1090,27 +1177,6 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             </ComicButton>
           </div>
         ) : null}
-
-        {isListen ? (
-          <ComicText className="text-sm mb-4 text-[var(--comic-dark)]">
-            Enter <strong>Test Score</strong> as correct / total (example 18/25), or use{' '}
-            <strong>Test Score (apply to all)</strong> to set the same score for every student
-            (example 18/22). Percentage is calculated automatically. If the score is{' '}
-            {activePassPercent}% or higher, <strong>Grade Points</strong> become{' '}
-            {maxPoints || DEFAULT_MAX_POINTS}/{maxPoints || DEFAULT_MAX_POINTS}; otherwise 0/
-            {maxPoints || DEFAULT_MAX_POINTS}. Change <strong>Pass cutoff (%)</strong>, then press{' '}
-            <strong>Apply</strong> (or leave the field) to recalculate all saved scores for this
-            task. Default cutoff is {LISTEN_PASS_PERCENT}%.
-            {defaultTestTotal
-              ? ` This task defaults to ${defaultTestTotal} questions.`
-              : ' Set the total questions if needed.'}
-          </ComicText>
-        ) : (
-          <ComicText className="text-sm mb-4 text-[var(--comic-dark)]">
-            Enter a score and press Enter or leave the field to save. Clear the field and leave it to
-            remove a grade. In-person Speak completions can be graded here even without a recording.
-          </ComicText>
-        )}
 
         {!loaded ? (
           <ComicText className="font-bold">Loading roster…</ComicText>
@@ -1160,7 +1226,8 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
                             correctNum,
                             totalNum,
                             Number(maxPoints) || DEFAULT_MAX_POINTS,
-                            activePassPercent
+                            activePassPercent,
+                            activeFailPoints
                           )
                         );
 
@@ -1170,7 +1237,27 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
                       className="border-b border-[var(--comic-black)]/20"
                     >
                       <td className="py-2 pr-3 font-bold">{seat.student_number}</td>
-                      <td className="py-2 pr-3">{seat.display_name || '—'}</td>
+                      <td className="py-2 pr-3">
+                        <input
+                          className="comic-input w-40"
+                          value={draftNames[seat.student_number] ?? ''}
+                          disabled={savingNameNumber === seat.student_number}
+                          onChange={(event) =>
+                            setDraftNames((prev) => ({
+                              ...prev,
+                              [seat.student_number]: event.target.value.slice(0, 80),
+                            }))
+                          }
+                          onBlur={(event) =>
+                            void saveDisplayName(seat.student_number, event.target.value)
+                          }
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') event.currentTarget.blur();
+                          }}
+                          placeholder="Name"
+                          aria-label={`Name for ${seat.student_number}`}
+                        />
+                      </td>
                       <td className="py-2 pr-3">
                         <input
                           className="comic-input w-24 tracking-wider font-bold"

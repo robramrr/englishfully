@@ -36,6 +36,8 @@ export function gradebookTaskEditorPath(tool: GradebookTool, taskId: string): st
 
 export const DEFAULT_MAX_POINTS = 10;
 export const LISTEN_PASS_PERCENT = 70;
+/** Grade points awarded when a Listen & Answer score is below the pass cutoff. */
+export const LISTEN_FAIL_POINTS = 10;
 
 export interface GradebookSettings {
   teacher_id: string;
@@ -127,6 +129,8 @@ export interface UpsertGradeEntryPayload {
   test_correct?: number | null;
   test_total?: number | null;
   pass_percent?: number;
+  /** Points awarded when the test percent is below the pass cutoff. */
+  fail_points?: number;
   notes?: string;
 }
 
@@ -153,7 +157,8 @@ export interface UpsertRosterRollPayload {
   class_id: string;
   class_label: string;
   student_number: string;
-  roll_number: string;
+  roll_number?: string;
+  display_name?: string;
 }
 
 export interface StudentGradeLookupResult {
@@ -384,6 +389,15 @@ export function clampPassPercent(value: unknown): number {
   return Math.min(100, Math.max(0, numeric));
 }
 
+/** Fail points cannot exceed the task max. Blank or invalid values count as 0. */
+export function clampFailPoints(value: unknown, maxPoints: number): number {
+  const max = Math.max(0, Number(maxPoints) || 0);
+  if (value === '' || value === null || value === undefined) return 0;
+  const numeric = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.min(max, Math.max(0, numeric));
+}
+
 export function formatPercent(earned: number, possible: number): string {
   if (possible <= 0) return '—';
   return `${Math.round((earned / possible) * 100)}%`;
@@ -403,16 +417,19 @@ export function getTestPercent(correct: number, total: number): number | null {
   return (correct / total) * 100;
 }
 
-/** Convert a Listen & Answer test score into gradebook points (10-point system). */
+/** Convert a Listen & Answer test score into grade points. Pass earns the max; below cutoff earns fail points. */
 export function gradePointsFromTestScore(
   correct: number,
   total: number,
   maxPoints: number = DEFAULT_MAX_POINTS,
-  passPercent: number = LISTEN_PASS_PERCENT
+  passPercent: number = LISTEN_PASS_PERCENT,
+  failPoints: number = 0
 ): number {
   const percent = getTestPercent(correct, total);
   if (percent === null) return 0;
-  return percent >= passPercent ? maxPoints : 0;
+  const max = Math.max(0, maxPoints);
+  const fail = clampFailPoints(failPoints, max);
+  return percent >= passPercent ? max : fail;
 }
 
 export function formatTestScore(

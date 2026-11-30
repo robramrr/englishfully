@@ -26,6 +26,7 @@ import {
   parseSemester,
   runningTotalHighlightClass,
   taskKey,
+  clampFailPoints,
   clampPassPercent,
 } from '@/lib/gradebook/types';
 import { downloadAllGradedTasksExcel } from '@/lib/gradebook/exportExcel';
@@ -47,6 +48,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
   const maxPoints = Number.isFinite(maxPointsParam) && maxPointsParam > 0
     ? maxPointsParam
     : DEFAULT_MAX_POINTS;
+  const failPoints = clampFailPoints(searchParams.get('fail_points') ?? 0, maxPoints);
 
   const [classLabel, setClassLabel] = useState('');
   const [seats, setSeats] = useState<GradebookSeat[]>([]);
@@ -243,7 +245,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
           ) : null}
           {!allTasksOnly && isListen ? (
             <p className="text-sm mt-1">
-              Pass cutoff {passPercent}% · Grade points max {maxPoints}
+              Pass cutoff {passPercent}% · Fail points {failPoints} · Grade points max {maxPoints}
             </p>
           ) : null}
           {!allTasksOnly && !isListen ? (
@@ -285,7 +287,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
                       : null;
                   const gradePoints =
                     isListen && correct != null && total != null
-                      ? gradePointsFromTestScore(correct, total, maxPoints, passPercent)
+                      ? gradePointsFromTestScore(correct, total, maxPoints, passPercent, failPoints)
                       : entry?.points;
 
                   return (
