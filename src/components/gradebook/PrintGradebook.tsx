@@ -295,7 +295,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
                     <>
                       <th className="py-2 pr-3">Test Score</th>
                       <th className="py-2 pr-3">%</th>
-                      <th className="py-2 pr-3">Grade Points</th>
+                      <th className="py-2 pr-3">Points</th>
                     </>
                   ) : (
                     <th className="py-2 pr-3">Score</th>
