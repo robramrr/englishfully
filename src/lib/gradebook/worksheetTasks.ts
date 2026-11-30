@@ -34,7 +34,12 @@ function writeHandouts(handouts: GradebookWorksheetHandout[]) {
 }
 
 export function listGradebookWorksheetHandouts(): GradebookWorksheetHandout[] {
-  return readHandouts().sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return readHandouts()
+    .map((handout) => ({
+      ...handout,
+      created_at: typeof handout.created_at === 'string' ? handout.created_at : '',
+    }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 export function addGradebookWorksheetHandout(title: string): GradebookWorksheetHandout {
@@ -67,26 +72,34 @@ export function worksheetGradebookTasks(
     tasks.push(task);
   }
 
-  for (const sheet of listSavedWorksheets()) {
-    push({
-      id: sheet.id,
-      title: sheet.title || 'Worksheet',
-      tool: 'worksheets',
-      class_name: '',
-      question_count: null,
-      created_at: sheet.savedAt,
-    });
+  try {
+    for (const sheet of listSavedWorksheets()) {
+      push({
+        id: sheet.id,
+        title: sheet.title || 'Worksheet',
+        tool: 'worksheets',
+        class_name: '',
+        question_count: null,
+        created_at: sheet.savedAt,
+      });
+    }
+  } catch (error) {
+    console.error('Saved worksheet list failed:', error);
   }
 
-  for (const handout of listGradebookWorksheetHandouts()) {
-    push({
-      id: handout.id,
-      title: handout.title,
-      tool: 'worksheets',
-      class_name: '',
-      question_count: null,
-      created_at: handout.created_at,
-    });
+  try {
+    for (const handout of listGradebookWorksheetHandouts()) {
+      push({
+        id: handout.id,
+        title: handout.title,
+        tool: 'worksheets',
+        class_name: '',
+        question_count: null,
+        created_at: handout.created_at,
+      });
+    }
+  } catch (error) {
+    console.error('Worksheet handout list failed:', error);
   }
 
   for (const column of columns) {

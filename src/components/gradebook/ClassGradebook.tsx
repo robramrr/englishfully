@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -97,6 +97,7 @@ function LineIconButton({
 
 export default function ClassGradebook({ classId }: ClassGradebookProps) {
   const searchParams = useSearchParams();
+  const loadGenerationRef = useRef(0);
   const initialSemester = parseSemester(searchParams.get('semester'));
   const initialYear = searchParams.get('school_year') || '';
 
@@ -183,38 +184,61 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   );
 
   const loadClass = useCallback(async () => {
-    const params = new URLSearchParams();
-    params.set('semester', String(semester));
-    if (schoolYear) params.set('school_year', schoolYear);
-    const response = await fetch(`/api/gradebook/class/${classId}?${params.toString()}`);
-    const data = await response.json();
-    if (!response.ok) {
-      setError(data.error || 'Failed to load class gradebook.');
-      setLoaded(true);
-      return;
-    }
+    const generation = ++loadGenerationRef.current;
+    try {
+      const params = new URLSearchParams();
+      params.set('semester', String(semester));
+      if (schoolYear) params.set('school_year', schoolYear);
+      const response = await fetch(`/api/gradebook/class/${classId}?${params.toString()}`);
+      const data = await response.json();
+      if (!response.ok) {
+        if (generation !== loadGenerationRef.current) return;
+        setError(data.error || 'Failed to load class gradebook.');
+        setLoaded(true);
+        return;
+      }
 
-    setSettings(data.settings);
-    setClassLabel(data.class_label);
-    setLineGroupUrl(String(data.line_group_url || ''));
-    setSeats(data.seats || []);
-    setTaskColumns(data.task_columns || []);
-    setAvailableTasks(
-      mergeWorksheetGradebookTasks(data.available_tasks || [], data.task_columns || [])
-    );
-    const nextRolls: Record<string, string> = {};
-    const nextNames: Record<string, string> = {};
-    for (const seat of (data.seats || []) as GradebookSeat[]) {
-      nextRolls[seat.student_number] = seat.roll_number || '';
-      nextNames[seat.student_number] = seat.display_name || '';
+      const seats = (data.seats || []) as GradebookSeat[];
+      const columns = (data.task_columns || []) as GradebookTaskColumn[];
+      const tasks = (data.available_tasks || []) as GradebookTaskOption[];
+
+      if (generation !== loadGenerationRef.current) return;
+
+      setSettings(data.settings);
+      setClassLabel(data.class_label);
+      setLineGroupUrl(String(data.line_group_url || ''));
+      setSeats(seats);
+      setTaskColumns(columns);
+      setAvailableTasks(tasks);
+      const nextRolls: Record<string, string> = {};
+      const nextNames: Record<string, string> = {};
+      for (const seat of seats) {
+        nextRolls[seat.student_number] = seat.roll_number || '';
+        nextNames[seat.student_number] = seat.display_name || '';
+      }
+      setDraftRolls(nextRolls);
+      setDraftNames(nextNames);
+      if (!schoolYear && data.settings.school_year) {
+        setSchoolYear(data.settings.school_year);
+      }
+      setError('');
+      setLoaded(true);
+
+      // Saved worksheets live in this browser. Read them after the roster is ready
+      // so a worksheet-library problem cannot leave the class stuck on "Loading roster…".
+      window.setTimeout(() => {
+        if (generation !== loadGenerationRef.current) return;
+        try {
+          setAvailableTasks(mergeWorksheetGradebookTasks(tasks, columns));
+        } catch (error) {
+          console.error('Worksheet list failed:', error);
+        }
+      }, 0);
+    } catch (error) {
+      if (generation !== loadGenerationRef.current) return;
+      setError(error instanceof Error ? error.message : 'Failed to load class gradebook.');
+      setLoaded(true);
     }
-    setDraftRolls(nextRolls);
-    setDraftNames(nextNames);
-    if (!schoolYear && data.settings.school_year) {
-      setSchoolYear(data.settings.school_year);
-    }
-    setError('');
-    setLoaded(true);
   }, [classId, schoolYear, semester]);
 
   useEffect(() => {
@@ -331,41 +355,43 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
       return;
     }
 
-    const existing = availableTasks.find(
-      (task) =>
-        task.tool === 'worksheets' && task.title.trim().toLowerCase() === title.toLowerCase()
-    );
-    if (existing) {
-      setTool('worksheets');
-      setSelectedTaskId(existing.id);
-      setWorksheetTitle('');
-      setError('');
-      setMessage(`“${existing.title}” is already in the worksheet list.`);
-      return;
-    }
+    try {
+      const existing = availableTasks.find(
+        (task) =>
+          task.tool === 'worksheets' && task.title.trim().toLowerCase() === title.toLowerCase()
+      );
+      if (existing) {
+        setTool('worksheets');
+        setSelectedTaskId(existing.id);
+        setWorksheetTitle('');
+        setError('');
+        setMessage(`“${existing.title}” is already in the worksheet list.`);
+        return;
+      }
 
-    const handout = addGradebookWorksheetHandout(title);
-    setAvailableTasks((current) =>
-      mergeWorksheetGradebookTasks(
-        [
+      const handout = addGradebookWorksheetHandout(title);
+      setAvailableTasks((current) => {
+        if (current.some((task) => task.id === handout.id)) return current;
+        return [
           ...current,
           {
             id: handout.id,
             title: handout.title,
-            tool: 'worksheets',
+            tool: 'worksheets' as const,
             class_name: '',
             question_count: null,
             created_at: handout.created_at,
           },
-        ],
-        taskColumns
-      )
-    );
-    setTool('worksheets');
-    setSelectedTaskId(handout.id);
-    setWorksheetTitle('');
-    setError('');
-    setMessage(`Added worksheet “${handout.title}”. Enter scores below.`);
+        ];
+      });
+      setTool('worksheets');
+      setSelectedTaskId(handout.id);
+      setWorksheetTitle('');
+      setError('');
+      setMessage(`Added worksheet “${handout.title}”. Enter scores below.`);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to add worksheet.');
+    }
   }
 
   async function clearEntry(studentNumber: string) {

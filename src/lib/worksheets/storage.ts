@@ -53,7 +53,7 @@ export function listSavedWorksheets(): SavedWorksheetSummary[] {
   return readAll()
     .map((sheet) => ({
       id: sheet.id,
-      savedAt: sheet.savedAt,
+      savedAt: typeof sheet.savedAt === 'string' ? sheet.savedAt : '',
       title: sheet.title || 'Worksheet',
     }))
     .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
