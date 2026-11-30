@@ -1030,7 +1030,8 @@ export async function upsertGradeEntry(
     payload.tool !== 'speak_and_submit' &&
     payload.tool !== 'listen_and_answer' &&
     payload.tool !== 'listen_and_learn' &&
-    payload.tool !== 'projects'
+    payload.tool !== 'projects' &&
+    payload.tool !== 'worksheets'
   ) {
     throw new Error('Invalid tool');
   }

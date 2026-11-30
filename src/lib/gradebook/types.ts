@@ -2,7 +2,8 @@ export type GradebookTool =
   | 'speak_and_submit'
   | 'listen_and_answer'
   | 'listen_and_learn'
-  | 'projects';
+  | 'projects'
+  | 'worksheets';
 export type GradebookSemester = 1 | 2;
 
 export const GRADEBOOK_TOOLS: GradebookTool[] = [
@@ -10,6 +11,7 @@ export const GRADEBOOK_TOOLS: GradebookTool[] = [
   'listen_and_answer',
   'listen_and_learn',
   'projects',
+  'worksheets',
 ];
 
 export const GRADEBOOK_TOOL_LABELS: Record<GradebookTool, string> = {
@@ -17,6 +19,7 @@ export const GRADEBOOK_TOOL_LABELS: Record<GradebookTool, string> = {
   listen_and_answer: 'Listen & Answer',
   listen_and_learn: 'Listen & Learn',
   projects: 'Projects',
+  worksheets: 'Worksheets',
 };
 
 /** Teacher-resources index for each gradebook tool. */
@@ -25,12 +28,13 @@ export const GRADEBOOK_TOOL_PATHS: Record<GradebookTool, string> = {
   listen_and_answer: '/teacher-resources/listen-and-answer',
   listen_and_learn: '/teacher-resources/listen-and-learn',
   projects: '/teacher-resources/projects',
+  worksheets: '/teacher-resources/worksheets',
 };
 
 /** Editor page for a graded task, e.g. /teacher-resources/listen-and-answer/{id}. */
 export function gradebookTaskEditorPath(tool: GradebookTool, taskId: string): string | null {
   const id = taskId.trim();
-  if (!id) return null;
+  if (!id || tool === 'worksheets') return null;
   return `${GRADEBOOK_TOOL_PATHS[tool]}/${encodeURIComponent(id)}`;
 }
 

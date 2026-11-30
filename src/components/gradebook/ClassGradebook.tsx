@@ -39,6 +39,10 @@ import {
   clampPassPercent,
 } from '@/lib/gradebook/types';
 import { downloadAllGradedTasksExcel } from '@/lib/gradebook/exportExcel';
+import {
+  addGradebookWorksheetHandout,
+  mergeWorksheetGradebookTasks,
+} from '@/lib/gradebook/worksheetTasks';
 
 interface ClassGradebookProps {
   classId: string;
@@ -128,6 +132,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
   const [draftNames, setDraftNames] = useState<Record<string, string>>({});
   const [savingRollNumber, setSavingRollNumber] = useState<string | null>(null);
   const [savingNameNumber, setSavingNameNumber] = useState<string | null>(null);
+  const [worksheetTitle, setWorksheetTitle] = useState('');
   const [submittedNumbers, setSubmittedNumbers] = useState<Set<string>>(new Set());
 
   const allGradedTaskSeats = useMemo(
@@ -194,7 +199,9 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     setLineGroupUrl(String(data.line_group_url || ''));
     setSeats(data.seats || []);
     setTaskColumns(data.task_columns || []);
-    setAvailableTasks(data.available_tasks || []);
+    setAvailableTasks(
+      mergeWorksheetGradebookTasks(data.available_tasks || [], data.task_columns || [])
+    );
     const nextRolls: Record<string, string> = {};
     const nextNames: Record<string, string> = {};
     for (const seat of (data.seats || []) as GradebookSeat[]) {
@@ -315,6 +322,50 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
     } finally {
       setSavingLineGroup(false);
     }
+  }
+
+  function handleAddWorksheet() {
+    const title = worksheetTitle.trim();
+    if (!title) {
+      setError('Enter a worksheet title.');
+      return;
+    }
+
+    const existing = availableTasks.find(
+      (task) =>
+        task.tool === 'worksheets' && task.title.trim().toLowerCase() === title.toLowerCase()
+    );
+    if (existing) {
+      setTool('worksheets');
+      setSelectedTaskId(existing.id);
+      setWorksheetTitle('');
+      setError('');
+      setMessage(`“${existing.title}” is already in the worksheet list.`);
+      return;
+    }
+
+    const handout = addGradebookWorksheetHandout(title);
+    setAvailableTasks((current) =>
+      mergeWorksheetGradebookTasks(
+        [
+          ...current,
+          {
+            id: handout.id,
+            title: handout.title,
+            tool: 'worksheets',
+            class_name: '',
+            question_count: null,
+            created_at: handout.created_at,
+          },
+        ],
+        taskColumns
+      )
+    );
+    setTool('worksheets');
+    setSelectedTaskId(handout.id);
+    setWorksheetTitle('');
+    setError('');
+    setMessage(`Added worksheet “${handout.title}”. Enter scores below.`);
   }
 
   async function clearEntry(studentNumber: string) {
@@ -987,6 +1038,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
               <option value="listen_and_answer">{GRADEBOOK_TOOL_LABELS.listen_and_answer}</option>
               <option value="listen_and_learn">{GRADEBOOK_TOOL_LABELS.listen_and_learn}</option>
               <option value="projects">{GRADEBOOK_TOOL_LABELS.projects}</option>
+              <option value="worksheets">{GRADEBOOK_TOOL_LABELS.worksheets}</option>
             </select>
           </div>
           <div>
@@ -1159,6 +1211,31 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             </div>
           ) : null}
         </div>
+
+        {tool === 'worksheets' ? (
+          <div className="mb-4">
+            <ComicText className="font-bold mb-1 text-sm inline-flex items-center gap-2">
+              Add a worksheet
+              <EditorInfo text="Saved worksheets from the Worksheet Generator are already in the Task list. Add a title here for a handout you gave out on paper." />
+            </ComicText>
+            <div className="flex flex-wrap gap-2 items-center">
+              <input
+                className="comic-input w-full max-w-sm"
+                value={worksheetTitle}
+                onChange={(event) => setWorksheetTitle(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') handleAddWorksheet();
+                }}
+                placeholder="Handout title"
+                maxLength={120}
+                aria-label="Worksheet title"
+              />
+              <ComicButton type="button" variant="accent" size="sm" onClick={handleAddWorksheet}>
+                Add worksheet
+              </ComicButton>
+            </div>
+          </div>
+        ) : null}
 
         {tool === 'speak_and_submit' ? (
           <div className="flex flex-wrap gap-3 mb-4">

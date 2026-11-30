@@ -174,6 +174,10 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
             font-size: 11pt;
             padding: 4px 6px !important;
           }
+          .print-table th.print-seat-number,
+          .print-table td.print-seat-number {
+            padding-left: 14px !important;
+          }
           .print-table tbody tr {
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
@@ -262,7 +266,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
             <table className="print-table w-full border-collapse">
               <thead>
                 <tr className="border-b-2 border-[var(--comic-black)] text-left">
-                  <th className="py-2 pr-3">#</th>
+                  <th className="print-seat-number py-2 pl-3 pr-3">#</th>
                   <th className="py-2 pr-3">Name</th>
                   {isListen ? (
                     <>
@@ -295,7 +299,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
                       key={seat.student_number}
                       className="border-b border-[var(--comic-black)]/25"
                     >
-                      <td className="py-1.5 pr-3 font-bold">{seat.student_number}</td>
+                      <td className="print-seat-number py-1.5 pl-3 pr-3 font-bold">{seat.student_number}</td>
                       <td className="py-1.5 pr-3">{seat.display_name || '—'}</td>
                       {isListen ? (
                         <>
@@ -348,7 +352,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
             <table className="print-table w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b-2 border-[var(--comic-black)] text-left">
-                  <th className="py-2 pr-2">#</th>
+                  <th className="print-seat-number py-2 pl-3 pr-2">#</th>
                   {allTasksOnly ? null : <th className="py-2 pr-2">Name</th>}
                   {taskColumns.map((column) => (
                     <th key={column.task_key} className="py-2 pr-2">
@@ -368,7 +372,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
                       seatIndex % 2 === 0 ? 'print-row-odd bg-[#e1e1e1]' : 'print-row-even bg-white',
                     ].join(' ')}
                   >
-                    <td className="py-1.5 pr-2 font-bold">{seat.student_number}</td>
+                    <td className="print-seat-number py-1.5 pl-3 pr-2 font-bold">{seat.student_number}</td>
                     {allTasksOnly ? null : (
                       <td className="py-1.5 pr-2">{seat.display_name || '—'}</td>
                     )}
