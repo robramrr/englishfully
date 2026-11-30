@@ -18,7 +18,11 @@ function readHandouts(): GradebookWorksheetHandout[] {
     return raw.filter((entry): entry is GradebookWorksheetHandout => {
       if (!entry || typeof entry !== 'object') return false;
       const record = entry as GradebookWorksheetHandout;
-      return typeof record.id === 'string' && typeof record.title === 'string' && record.title.trim();
+      return (
+        typeof record.id === 'string' &&
+        typeof record.title === 'string' &&
+        record.title.trim().length > 0
+      );
     });
   } catch {
     return [];
