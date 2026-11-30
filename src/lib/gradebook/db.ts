@@ -1524,14 +1524,6 @@ export async function lookupStudentGrades(params: {
     return formatGradebookTaskTitle(fallbackTitle || meta?.title || 'Untitled', meta?.class_name);
   };
 
-  const listenTaskAllowed = (taskId: string, tool: GradebookTool) => {
-    if (tool !== 'listen_and_answer') return true;
-    const meta = taskMetaById.get(taskId);
-    // If we can't resolve the Listen assignment, keep graded rows visible.
-    if (!meta) return true;
-    return taskAppliesToGradebookClass(meta.class_name, classLabel);
-  };
-
   // If this seat already passed a makeup Learn but credit failed earlier (silent miss),
   // backfill the gradebook now so the next grades check shows the points.
   try {
@@ -1653,7 +1645,6 @@ export async function lookupStudentGrades(params: {
   // seat just because another classmate earned makeup credit.
   for (const column of taskColumns) {
     if (column.tool === 'listen_and_learn') continue;
-    if (!listenTaskAllowed(column.task_id, column.tool)) continue;
     const key = column.task_key;
     const existing = assigned.get(key);
     assigned.set(key, {
@@ -1667,10 +1658,9 @@ export async function lookupStudentGrades(params: {
   }
 
   // Always include this seat’s saved scores even if task lists failed to load.
-  // Hide Listen tasks tagged for a different level (e.g. M6 on a 4/16 sheet).
+  // A Listen assignment graded on this class stays visible even when its class tag differs.
   for (const entry of Object.values(seat.entries_by_task)) {
     if (entry.tool === 'listen_and_learn') continue;
-    if (!listenTaskAllowed(entry.task_id, entry.tool)) continue;
     const key = taskKey(entry.tool, entry.task_id);
     const existing = assigned.get(key);
     assigned.set(key, {
@@ -1691,7 +1681,7 @@ export async function lookupStudentGrades(params: {
     const makeups = await listPublishedMakeupAssignments(teacherId);
 
     const listenEntries = Object.values(seat.entries_by_task).filter(
-      (entry) => entry.tool === 'listen_and_answer' && listenTaskAllowed(entry.task_id, entry.tool)
+      (entry) => entry.tool === 'listen_and_answer'
     );
     const failedListenEntries = listenEntries.filter((entry) => {
       const maxPoints = Math.max(DEFAULT_MAX_POINTS, Number(entry.max_points ?? 0));
