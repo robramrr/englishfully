@@ -203,20 +203,19 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
       const params = new URLSearchParams();
       params.set('semester', String(semester));
       if (schoolYear) params.set('school_year', schoolYear);
-      const response = await fetch(`/api/gradebook/class/${classId}?${params.toString()}`);
+      const response = await fetch(`/api/gradebook/class/${classId}?${params.toString()}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
+      if (generation !== loadGenerationRef.current) return;
       if (!response.ok) {
-        if (generation !== loadGenerationRef.current) return;
         setError(data.error || 'Failed to load class gradebook.');
-        setLoaded(true);
         return;
       }
 
       const seats = (data.seats || []) as GradebookSeat[];
       const columns = (data.task_columns || []) as GradebookTaskColumn[];
       const tasks = (data.available_tasks || []) as GradebookTaskOption[];
-
-      if (generation !== loadGenerationRef.current) return;
 
       setSettings(data.settings);
       setClassLabel(data.class_label);
@@ -232,22 +231,23 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
       }
       setDraftRolls(nextRolls);
       setDraftNames(nextNames);
-      if (!schoolYear && data.settings.school_year) {
+      if (!schoolYear && data.settings?.school_year) {
         setSchoolYear(data.settings.school_year);
       }
       setError('');
-      setLoaded(true);
-      if (generation === loadGenerationRef.current) {
+      window.setTimeout(() => {
+        if (generation !== loadGenerationRef.current) return;
         try {
           setWorksheetTasks(worksheetGradebookTasks(columns));
         } catch (worksheetError) {
           console.error('Worksheet list failed:', worksheetError);
         }
-      }
+      }, 0);
     } catch (error) {
       if (generation !== loadGenerationRef.current) return;
       setError(error instanceof Error ? error.message : 'Failed to load class gradebook.');
-      setLoaded(true);
+    } finally {
+      if (generation === loadGenerationRef.current) setLoaded(true);
     }
   }, [classId, schoolYear, semester]);
 
@@ -1126,6 +1126,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             variant={semester === 1 ? 'primary' : 'accent'}
             size="sm"
             onClick={() => {
+              if (semester === 1) return;
               setSemester(1);
               setLoaded(false);
             }}
@@ -1137,6 +1138,7 @@ export default function ClassGradebook({ classId }: ClassGradebookProps) {
             variant={semester === 2 ? 'primary' : 'accent'}
             size="sm"
             onClick={() => {
+              if (semester === 2) return;
               setSemester(2);
               setLoaded(false);
             }}

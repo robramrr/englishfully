@@ -896,6 +896,24 @@ export async function getClassGradebook(
     try {
       const { listPublishedMakeupAssignments } = await import('@/lib/listen-and-learn/db');
       const makeups = await listPublishedMakeupAssignments(teacherId);
+      const { rows: existingCredits } = await sql`
+        SELECT task_id, student_number, points, max_points
+        FROM gradebook_entries
+        WHERE teacher_id = ${teacherId}
+          AND class_id = ${classId}
+          AND tool = 'listen_and_learn'
+      `;
+      const alreadyCredited = new Set(
+        existingCredits
+          .filter((row) => {
+            const maxPoints = Number(row.max_points ?? 0);
+            return maxPoints > 0 && Number(row.points ?? 0) >= maxPoints;
+          })
+          .map(
+            (row) =>
+              `${String(row.task_id ?? '')}::${normalizeStudentNumber(String(row.student_number ?? ''))}`
+          )
+      );
       let creditedAny = false;
       for (const makeup of makeups) {
         const classKey = classOption.label.trim().toLowerCase();
@@ -907,6 +925,8 @@ export async function getClassGradebook(
             AND percent >= ${makeup.passing_score}
         `;
         for (const passer of passers) {
+          const studentNumber = normalizeStudentNumber(String(passer.student_number ?? ''));
+          if (alreadyCredited.has(`${makeup.id}::${studentNumber}`)) continue;
           const credit = await creditListenLearnMakeup({
             teacherId,
             learnAssignmentId: makeup.id,
@@ -914,7 +934,7 @@ export async function getClassGradebook(
             makeupListenAssignmentIds: makeup.makeup_listen_assignment_ids,
             makeupProjectIds: makeup.makeup_project_ids,
             makeupClassNames: makeup.makeup_class_names,
-            studentNumber: String(passer.student_number ?? ''),
+            studentNumber,
             classNumber: classOption.label,
           });
           if (credit.credited) creditedAny = true;
