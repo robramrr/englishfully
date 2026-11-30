@@ -57,6 +57,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
   const [resolvedYear, setResolvedYear] = useState(schoolYear);
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [includeAllGradedTasks, setIncludeAllGradedTasks] = useState(false);
 
   const loadClass = useCallback(async () => {
     const params = new URLSearchParams();
@@ -222,12 +223,23 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
           <ComicButton variant="secondary" size="sm" onClick={() => window.print()}>
             {allTasksOnly ? 'Print / Save as PDF' : 'Print'}
           </ComicButton>
+          {!allTasksOnly ? (
+            <label className="inline-flex items-center gap-2 font-bold text-[var(--comic-dark)]">
+              <input
+                type="checkbox"
+                checked={includeAllGradedTasks}
+                onChange={(event) => setIncludeAllGradedTasks(event.target.checked)}
+              />
+              All graded tasks
+            </label>
+          ) : null}
         </div>
-        <ComicText className="font-bold text-sm">
-          {allTasksOnly
-            ? 'Use Print → Save as PDF for a clean gradebook export (toolbar controls are hidden when printing).'
-            : 'Print this page for a clean grade sheet (header and controls are hidden when printing).'}
-        </ComicText>
+        {allTasksOnly ? (
+          <ComicText className="font-bold text-sm">
+            Use Print → Save as PDF for a clean gradebook export (toolbar controls are hidden when
+            printing).
+          </ComicText>
+        ) : null}
       </div>
 
       <main className="print-page max-w-4xl mx-auto px-6 py-8">
@@ -342,7 +354,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
           <ComicText className="font-bold mb-8">No task selected for this printout.</ComicText>
         ) : null}
 
-        {taskColumns.length > 0 ? (
+        {(allTasksOnly || includeAllGradedTasks) && taskColumns.length > 0 ? (
           <section>
             {!allTasksOnly ? (
               <h2 className="comic-title comic-title-no-shadow text-xl text-[var(--comic-primary)] mb-3">
