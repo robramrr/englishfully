@@ -91,12 +91,22 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
     document.title = `Class ${classPart} · ${yearPart} · Semester ${semester} · Gradebook`;
   }, [loaded, allTasksOnly, classLabel, resolvedYear, semester]);
 
+  const loggedSeats = useMemo(
+    () =>
+      seats.filter((seat) => {
+        if ((seat.display_name || '').trim()) return true;
+        if ((seat.roll_number || '').trim()) return true;
+        return Object.keys(seat.entries_by_task || {}).length > 0;
+      }),
+    [seats]
+  );
+
   const allGradedTaskSeats = useMemo(
     () =>
-      [...seats].sort((a, b) =>
+      [...loggedSeats].sort((a, b) =>
         compareStudentNumbersByLetter(a.student_number, b.student_number)
       ),
-    [seats]
+    [loggedSeats]
   );
 
   const selectedTask = useMemo(
@@ -304,7 +314,7 @@ export default function PrintGradebook({ classId }: PrintGradebookProps) {
                 </tr>
               </thead>
               <tbody>
-                {seats.map((seat) => {
+                {loggedSeats.map((seat) => {
                   const entry = seat.entries_by_task[activeTaskKey];
                   const correct = entry?.test_correct ?? null;
                   const total = entry?.test_total ?? null;
