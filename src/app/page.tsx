@@ -148,9 +148,9 @@ function BoiRecognitionSection() {
   return (
     <section
       aria-label={t.footer.boiEndorsement}
-      className="border-t-[6px] border-[var(--comic-black)] bg-[linear-gradient(to_bottom,var(--brand-white)_0%,var(--brand-white)_62%,var(--comic-light)_100%)]"
+      className="border-t-[6px] border-[var(--comic-black)] bg-[linear-gradient(to_bottom,var(--brand-white)_0%,var(--brand-white)_82%,var(--comic-light)_100%)]"
     >
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pb-16 pt-8 sm:grid-cols-3 sm:items-stretch sm:gap-6 sm:pb-24 sm:pt-10">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pb-8 pt-5 sm:grid-cols-3 sm:items-stretch sm:gap-6 sm:pb-10 sm:pt-6">
         {items.map((item) => (
           <div key={item.title} className="flex h-full flex-col items-center text-center">
             <p className="flex w-full max-w-xs items-end justify-center text-sm font-extrabold uppercase leading-snug tracking-wide text-[var(--brand-navy)] sm:min-h-[5.5rem] sm:flex-1 sm:text-base">
@@ -445,7 +445,7 @@ function MissionSection() {
   const { t } = useI18n();
   
   return (
-    <section id="mission" className="max-w-6xl mx-auto py-24 px-4">
+    <section id="mission" className="max-w-6xl mx-auto px-4 pb-24 pt-8">
       <div className="text-center mb-16">
         <ComicTitle level={2} className="comic-title-no-shadow mb-8 text-[var(--comic-primary)]">
           {t.mission.title}
