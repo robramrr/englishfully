@@ -33,8 +33,8 @@ export interface Translations {
     heroSlide2DescriptorsLine2: string;
     heroSlide2Cta: string;
     heroSlide2ImageAlt: string;
-    boiBadgeLabel: string;
-    boiBadgeAlt: string;
+    thaiPublicSchoolImplementation: string;
+    aiPoweredEducationalTechnology: string;
     startLearning: string;
     personalizedTitle: string;
     personalizedDesc: string;

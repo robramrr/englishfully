@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faRobot, faSchool } from "@fortawesome/free-solid-svg-icons";
 import ComicButton from "../components/ComicButton";
 import ComicCard from "../components/ComicCard";
 import ComicTitle from "../components/ComicTitle";
@@ -102,32 +104,61 @@ function HomeHeroSlidePanel({
   );
 }
 
-function BoiEndorsementBadge() {
+function BoiRecognitionSection() {
   const { t } = useI18n();
 
-  return (
-    <div className="absolute left-3 top-3 z-30 sm:left-5 sm:top-4 md:left-6 md:top-5">
-      <div
-        role="img"
-        aria-label={t.home.boiBadgeAlt}
-        className="w-max max-w-[calc(100vw-2rem)] rounded-xl border-[3px] border-[var(--comic-black)] bg-white px-2.5 py-2 comic-shadow-md sm:px-3 sm:py-2.5"
-      >
-        <p
-          aria-hidden
-          className="mb-1 whitespace-nowrap text-left text-[11px] font-extrabold leading-none tracking-wide text-[var(--brand-navy)] sm:text-xs"
-        >
-          {t.home.boiBadgeLabel}
-        </p>
+  const items = [
+    {
+      title: t.footer.boiEndorsement.replace(/\.$/, ""),
+      uppercase: false,
+      visual: (
         <img
           src={BOI_LOGO_URL}
           alt=""
           width={640}
           height={250}
           decoding="async"
-          className="h-auto w-[9.25rem] object-contain sm:w-[11rem]"
+          className="h-auto w-[11.5rem] object-contain sm:w-[13rem]"
         />
+      ),
+    },
+    {
+      title: t.home.thaiPublicSchoolImplementation,
+      uppercase: true,
+      visual: (
+        <span className="text-7xl leading-none text-[var(--brand-navy)]">
+          <FontAwesomeIcon icon={faSchool} aria-hidden className="h-[1em] w-[1em]" />
+        </span>
+      ),
+    },
+    {
+      title: t.home.aiPoweredEducationalTechnology,
+      uppercase: true,
+      visual: (
+        <span className="text-7xl leading-none text-[var(--brand-red)]">
+          <FontAwesomeIcon icon={faRobot} aria-hidden className="h-[1em] w-[1em]" />
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <section aria-label={t.footer.boiEndorsement} className="border-y-[6px] border-[var(--comic-black)] bg-white">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 sm:grid-cols-3 sm:gap-6 sm:py-10">
+        {items.map((item) => (
+          <div key={item.title} className="flex flex-col items-center gap-4 text-center">
+            <p
+              className={`max-w-xs text-sm font-extrabold leading-snug tracking-wide text-[var(--brand-navy)] sm:text-base ${
+                item.uppercase ? "uppercase" : ""
+              }`}
+            >
+              {item.title}
+            </p>
+            {item.visual}
+          </div>
+        ))}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -191,11 +222,10 @@ function HomeSection() {
       aria-roledescription="carousel"
       aria-label={t.home.heroCarouselAriaLabel}
     >
-      <BoiEndorsementBadge />
       {/* Slide 1 — original hero */}
       <HomeHeroSlidePanel
         active={slide === 0}
-        className="max-md:items-stretch max-md:justify-start max-md:pt-28 max-md:pb-4"
+        className="max-md:items-stretch max-md:justify-start max-md:py-10 max-md:pt-12 max-md:pb-4"
       >
         <div
           className="absolute inset-0 z-0 comic-bg-accent comic-pattern-zigzag"
@@ -330,7 +360,7 @@ function HomeSection() {
       {/* Slide 2 — EnglishFeed: copy left, framed video right */}
       <HomeHeroSlidePanel
         active={slide === 1}
-        className="max-md:items-stretch max-md:justify-start max-md:pt-28 max-md:pb-4 md:!items-stretch md:!py-16"
+        className="max-md:items-stretch max-md:justify-start max-md:py-10 max-md:pt-12 max-md:pb-4 md:!items-stretch md:!py-16"
       >
         <div
           className="absolute inset-0 z-0 comic-bg-accent comic-pattern-zigzag"
@@ -1555,6 +1585,7 @@ export default function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-[var(--comic-light)]">
       <HomeSection />
+      <BoiRecognitionSection />
       <MissionSection />
       <AIFeaturesSection />
       <OneOnOneSupportSection />
