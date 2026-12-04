@@ -6,7 +6,7 @@ import { faEnvelope } from "@fortawesome/free-solid-svg-icons";
 import ComicButton from "./ComicButton";
 import ComicCard from "./ComicCard";
 import ComicTitle from "./ComicTitle";
-import { LOGO_URL } from "../constants/images";
+import { BOI_LOGO_URL, LOGO_URL } from "../constants/images";
 import { useI18n } from "../i18n/I18nProvider";
 
 export default function Footer() {
@@ -100,6 +100,17 @@ export default function Footer() {
             />
           </Link>
           <div className="comic-text font-bold max-w-3xl mx-auto space-y-2 text-[var(--brand-navy)]">
+            <p className="flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
+              <img
+                src={BOI_LOGO_URL}
+                alt=""
+                width={640}
+                height={250}
+                decoding="async"
+                className="h-auto w-[7.5rem] shrink-0 rounded-md bg-white object-contain p-1"
+              />
+              <span>{t.footer.boiEndorsement}</span>
+            </p>
             <p>© {new Date().getFullYear()} {t.footer.legalName}</p>
             <p>
               {t.footer.addressLabel}{" "}

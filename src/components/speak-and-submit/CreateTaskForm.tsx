@@ -13,8 +13,8 @@ import ComicButton from '../ComicButton';
 import ComicCard from '../ComicCard';
 import ComicText from '../ComicText';
 import ComicTitle from '../ComicTitle';
-import type { ItemTaskType } from '@/lib/speak-and-submit/types';
-import { getDefaultMaxRecordingSeconds } from '@/lib/speak-and-submit/types';
+import type { ItemTaskType, SpeakTask, SpeakTaskItem } from '@/lib/speak-and-submit/types';
+import { getDefaultMaxRecordingSeconds, groupTaskItemsBySection } from '@/lib/speak-and-submit/types';
 
 const TASK_TYPE_OPTIONS: Array<{
   value: ItemTaskType;
@@ -27,7 +27,13 @@ const TASK_TYPE_OPTIONS: Array<{
   { value: 'prompt', label: 'Open Prompt', icon: faMicrophone },
 ];
 
+interface ItemDraft {
+  id?: string;
+  content: string;
+}
+
 interface PromptDraft {
+  id?: string;
   content: string;
   rules: string;
   example: string;
@@ -37,8 +43,12 @@ interface SectionState {
   id: string;
   item_type: ItemTaskType;
   max_recording_seconds: number;
-  items: string[];
+  items: ItemDraft[];
   prompts: PromptDraft[];
+}
+
+function emptyItem(): ItemDraft {
+  return { content: '' };
 }
 
 function emptyPrompt(): PromptDraft {
@@ -50,19 +60,70 @@ function createSection(itemType: ItemTaskType = 'single_sentence'): SectionState
     id: crypto.randomUUID(),
     item_type: itemType,
     max_recording_seconds: getDefaultMaxRecordingSeconds(itemType),
-    items: [''],
+    items: [emptyItem()],
     prompts: [emptyPrompt()],
   };
 }
 
-interface CreateTaskFormProps {
-  onCreated: () => void;
+function sectionsFromItems(items: SpeakTaskItem[]): SectionState[] {
+  const groups = groupTaskItemsBySection(items);
+  if (groups.length === 0) return [createSection()];
+
+  return groups.map((group) => {
+    const maxRecordingSeconds =
+      group.items.find((item) => item.max_recording_seconds != null)?.max_recording_seconds ??
+      getDefaultMaxRecordingSeconds(group.itemType);
+
+    if (group.itemType === 'prompt') {
+      return {
+        id: crypto.randomUUID(),
+        item_type: group.itemType,
+        max_recording_seconds: maxRecordingSeconds,
+        items: [emptyItem()],
+        prompts: group.items.map((item) => ({
+          id: item.id,
+          content: item.content,
+          rules: item.prompt_rules ?? '',
+          example: item.prompt_example ?? '',
+        })),
+      };
+    }
+
+    return {
+      id: crypto.randomUUID(),
+      item_type: group.itemType,
+      max_recording_seconds: maxRecordingSeconds,
+      items: group.items.map((item) => ({ id: item.id, content: item.content })),
+      prompts: [emptyPrompt()],
+    };
+  });
 }
 
-export default function CreateTaskForm({ onCreated }: CreateTaskFormProps) {
-  const [title, setTitle] = useState('');
-  const [className, setClassName] = useState('');
-  const [sections, setSections] = useState<SectionState[]>([createSection()]);
+interface CreateTaskFormProps {
+  onCreated?: () => void;
+  taskId?: string;
+  initialTitle?: string;
+  initialClassName?: string;
+  initialItems?: SpeakTaskItem[];
+  onSaved?: (task: SpeakTask, items: SpeakTaskItem[]) => void;
+  onCancel?: () => void;
+}
+
+export default function CreateTaskForm({
+  onCreated,
+  taskId,
+  initialTitle = '',
+  initialClassName = '',
+  initialItems,
+  onSaved,
+  onCancel,
+}: CreateTaskFormProps) {
+  const isEditing = Boolean(taskId);
+  const [title, setTitle] = useState(initialTitle);
+  const [className, setClassName] = useState(initialClassName);
+  const [sections, setSections] = useState<SectionState[]>(() =>
+    initialItems ? sectionsFromItems(initialItems) : [createSection()]
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -73,31 +134,51 @@ export default function CreateTaskForm({ onCreated }: CreateTaskFormProps) {
   }
 
   function handleSectionTypeChange(sectionId: string, nextType: ItemTaskType) {
-    updateSection(sectionId, (section) => ({
-      ...section,
-      item_type: nextType,
-      max_recording_seconds: getDefaultMaxRecordingSeconds(nextType),
-      items:
-        nextType === 'single_sentence'
-          ? [section.items[0] ?? '']
-          : nextType === 'prompt'
-            ? section.items
-            : section.items.length >= 2
-              ? section.items
-              : [section.items[0] ?? '', ''],
-      prompts:
-        nextType === 'prompt'
-          ? section.prompts.length > 0
-            ? section.prompts
-            : [emptyPrompt()]
-          : [emptyPrompt()],
-    }));
+    updateSection(sectionId, (section) => {
+      const itemsFromPrompts: ItemDraft[] = section.prompts
+        .filter((prompt) => prompt.id || prompt.content.trim())
+        .map((prompt) => ({ id: prompt.id, content: prompt.content }));
+      const promptsFromItems: PromptDraft[] = section.items
+        .filter((item) => item.id || item.content.trim())
+        .map((item) => ({
+          id: item.id,
+          content: item.content,
+          rules: '',
+          example: '',
+        }));
+      const sourceItems = section.item_type === 'prompt' ? itemsFromPrompts : section.items;
+      const sourcePrompts = section.item_type === 'prompt' ? section.prompts : promptsFromItems;
+
+      return {
+        ...section,
+        item_type: nextType,
+        max_recording_seconds: getDefaultMaxRecordingSeconds(nextType),
+        items:
+          nextType === 'single_sentence'
+            ? [sourceItems[0] ?? emptyItem()]
+            : nextType === 'prompt'
+              ? sourceItems.length > 0
+                ? sourceItems
+                : [emptyItem()]
+              : sourceItems.length >= 2
+                ? sourceItems
+                : [sourceItems[0] ?? emptyItem(), emptyItem()],
+        prompts:
+          nextType === 'prompt'
+            ? sourcePrompts.length > 0
+              ? sourcePrompts
+              : [emptyPrompt()]
+            : [emptyPrompt()],
+      };
+    });
   }
 
   function updateSectionItem(sectionId: string, index: number, value: string) {
     updateSection(sectionId, (section) => ({
       ...section,
-      items: section.items.map((item, itemIndex) => (itemIndex === index ? value : item)),
+      items: section.items.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, content: value } : item
+      ),
     }));
   }
 
@@ -118,7 +199,7 @@ export default function CreateTaskForm({ onCreated }: CreateTaskFormProps) {
   function addSectionItem(sectionId: string) {
     updateSection(sectionId, (section) => ({
       ...section,
-      items: [...section.items, ''],
+      items: [...section.items, emptyItem()],
     }));
   }
 
@@ -161,6 +242,7 @@ export default function CreateTaskForm({ onCreated }: CreateTaskFormProps) {
         items: section.prompts
           .filter((prompt) => prompt.content.trim())
           .map((prompt) => ({
+            id: prompt.id,
             content: prompt.content.trim(),
             prompt_rules: prompt.rules.trim() || undefined,
             prompt_example: prompt.example.trim() || undefined,
@@ -171,38 +253,71 @@ export default function CreateTaskForm({ onCreated }: CreateTaskFormProps) {
     return {
       item_type: section.item_type,
       max_recording_seconds: section.max_recording_seconds,
-      items: section.items.filter((item) => item.trim()).map((item) => ({ content: item.trim() })),
+      items: section.items
+        .filter((item) => item.content.trim())
+        .map((item) => ({
+          id: item.id,
+          content: item.content.trim(),
+        })),
     };
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+
+    if (isEditing && initialItems) {
+      const keptIds = new Set<string>();
+      for (const section of sections) {
+        for (const item of sectionPayload(section).items) {
+          if (item.id) keptIds.add(item.id);
+        }
+      }
+      const removedCount = initialItems.filter((item) => !keptIds.has(item.id)).length;
+      if (removedCount > 0) {
+        const label = removedCount === 1 ? '1 prompt or item' : `${removedCount} prompts or items`;
+        const confirmed = window.confirm(
+          `Removing ${label} also deletes student recordings for ${removedCount === 1 ? 'it' : 'them'}. Save anyway?`
+        );
+        if (!confirmed) return;
+      }
+    }
+
     setLoading(true);
     setError('');
 
     try {
-      const response = await fetch('/api/speak-and-submit/tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          class_name: className,
-          sections: sections.map((section) => sectionPayload(section)),
-        }),
-      });
+      const response = await fetch(
+        isEditing ? `/api/speak-and-submit/tasks/${taskId}` : '/api/speak-and-submit/tasks',
+        {
+          method: isEditing ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title,
+            class_name: className,
+            sections: sections.map((section) => sectionPayload(section)),
+          }),
+        }
+      );
 
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error || 'Failed to create task.');
+        setError(data.error || (isEditing ? 'Failed to save task.' : 'Failed to create task.'));
+        return;
+      }
+
+      if (isEditing) {
+        onSaved?.(data.task, data.items);
         return;
       }
 
       setTitle('');
       setClassName('');
       setSections([createSection()]);
-      onCreated();
+      onCreated?.();
     } catch {
-      setError('Failed to create task. Please try again.');
+      setError(
+        isEditing ? 'Failed to save task. Please try again.' : 'Failed to create task. Please try again.'
+      );
     } finally {
       setLoading(false);
     }
@@ -213,13 +328,13 @@ export default function CreateTaskForm({ onCreated }: CreateTaskFormProps) {
       <ComicTitle level={3} className="mb-4 text-[var(--comic-primary)]">
         <span className="inline-flex items-center gap-2">
           <FontAwesomeIcon icon={faMicrophone} aria-hidden className="h-[0.85em] w-[0.85em]" />
-          Create Speaking Task
+          {isEditing ? 'Edit Speaking Task' : 'Create Speaking Task'}
         </span>
       </ComicTitle>
       <ComicText className="text-[var(--comic-dark)] font-bold mb-6">
-        Build one QR-code homework task. Add multiple parts if you want — for example, a single
-        sentence plus a vocabulary list. For open prompts, add several options — students choose one
-        to answer.
+        {isEditing
+          ? 'Change the title, class, or any prompt. Editing a prompt keeps existing student recordings attached to it. Removing a prompt deletes those recordings.'
+          : 'Build one QR-code homework task. Add multiple parts if you want — for example, a single sentence plus a vocabulary list. For open prompts, add several options — students choose one to answer.'}
       </ComicText>
 
       <form onSubmit={handleSubmit} className="space-y-6 text-left">
@@ -416,7 +531,7 @@ export default function CreateTaskForm({ onCreated }: CreateTaskFormProps) {
                           ) : null}
                           <input
                             className="w-full comic-input"
-                            value={item}
+                            value={item.content}
                             onChange={(event) =>
                               updateSectionItem(section.id, index, event.target.value)
                             }
@@ -463,9 +578,22 @@ export default function CreateTaskForm({ onCreated }: CreateTaskFormProps) {
 
         {error ? <ComicText className="text-[var(--comic-danger)] font-bold">{error}</ComicText> : null}
 
-        <ComicButton type="submit" variant="primary" size="md" disabled={loading}>
-          {loading ? 'Creating task…' : 'Create Task & Generate QR'}
-        </ComicButton>
+        <div className="flex flex-wrap gap-3">
+          <ComicButton type="submit" variant="primary" size="md" disabled={loading}>
+            {loading
+              ? isEditing
+                ? 'Saving…'
+                : 'Creating task…'
+              : isEditing
+                ? 'Save changes'
+                : 'Create Task & Generate QR'}
+          </ComicButton>
+          {onCancel ? (
+            <ComicButton type="button" variant="accent" size="md" onClick={onCancel} disabled={loading}>
+              Cancel
+            </ComicButton>
+          ) : null}
+        </div>
       </form>
     </ComicCard>
   );

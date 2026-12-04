@@ -31,6 +31,8 @@
     "heroSlide2DescriptorsLine2": "adapt · improve",
     "heroSlide2Cta": "EnglishFeed",
     "heroSlide2ImageAlt": "EnglishFeed app demo video showing the learning experience.",
+    "boiBadgeLabel": "Endorsed by",
+    "boiBadgeAlt": "Endorsed by the Thailand Board of Investment",
     "startLearning": "Free 1-on-1 Trial",
     "personalizedTitle": "Personalized Learning",
     "personalizedDesc": "AI-powered lessons that adapt to your learning style and pace",
@@ -147,7 +149,8 @@
     "googlePlay": "GOOGLE PLAY",
     "legalName": "Englishfully Co., Ltd.",
     "businessAddress": "Level 11 540 Phloen Chit Rd, Lumphini, Pathum Wan, Bangkok 10330",
-    "addressLabel": "Address:"
+    "addressLabel": "Address:",
+    "boiEndorsement": "Endorsed by the Thailand Board of Investment (BOI)."
   },
   "about": {
     "heroTitle": "🏢 About Us",

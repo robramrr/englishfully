@@ -8,6 +8,7 @@ import ComicCard from '../../../../components/ComicCard';
 import ComicText from '../../../../components/ComicText';
 import ComicTitle from '../../../../components/ComicTitle';
 import Footer from '../../../../components/Footer';
+import CreateTaskForm from '../../../../components/speak-and-submit/CreateTaskForm';
 import SubmissionsDashboard from '../../../../components/speak-and-submit/SubmissionsDashboard';
 import TeacherAuthGate from '../../../../components/speak-and-submit/TeacherAuthGate';
 import { generateQrDataUrl } from '@/lib/speak-and-submit/qr';
@@ -29,6 +30,8 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
   const [qrCode, setQrCode] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [submissionsRefreshKey, setSubmissionsRefreshKey] = useState(0);
 
   const itemSections = useMemo(() => groupTaskItemsBySection(items), [items]);
   const hasMultipleParts = itemSections.length > 1;
@@ -56,6 +59,20 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
 
     loadTask();
   }, [params.taskId]);
+
+  useEffect(() => {
+    const editRequested = new URLSearchParams(window.location.search).get('edit') === '1';
+    if (editRequested) setEditing(true);
+  }, []);
+
+  function closeEditor() {
+    setEditing(false);
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('edit')) return;
+    url.searchParams.delete('edit');
+    const next = `${url.pathname}${url.search}`;
+    window.history.replaceState(null, '', next);
+  }
 
   async function handleDelete() {
     if (!window.confirm('Delete this task and all student submissions? This cannot be undone.')) {
@@ -89,6 +106,15 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                 Printable handout
               </ComicButton>
             </Link>
+            {editing ? (
+              <ComicButton variant="accent" size="sm" onClick={closeEditor}>
+                Cancel editing
+              </ComicButton>
+            ) : (
+              <ComicButton variant="primary" size="sm" onClick={() => setEditing(true)}>
+                Edit task
+              </ComicButton>
+            )}
             <ComicButton variant="danger" size="sm" onClick={handleDelete}>
               Delete task
             </ComicButton>
@@ -98,6 +124,24 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
             <ComicText className="text-[var(--comic-dark)] font-bold">Loading task…</ComicText>
           ) : error ? (
             <ComicText className="text-[var(--comic-danger)] font-bold">{error}</ComicText>
+          ) : task && editing ? (
+            <>
+              <CreateTaskForm
+                taskId={task.id}
+                initialTitle={task.title}
+                initialClassName={task.class_name}
+                initialItems={items}
+                onCancel={closeEditor}
+                onSaved={(nextTask, nextItems) => {
+                  setTask(nextTask);
+                  setItems(nextItems);
+                  setSubmissionsRefreshKey((current) => current + 1);
+                  setError('');
+                  closeEditor();
+                }}
+              />
+              <SubmissionsDashboard taskId={params.taskId} refreshKey={submissionsRefreshKey} />
+            </>
           ) : task ? (
             <>
               <ComicCard className="comic-shadow-xl">
@@ -115,9 +159,14 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
 
                 <div className="grid md:grid-cols-2 gap-8 items-start">
                   <div>
-                    <ComicTitle level={4} className="mb-3 text-[var(--comic-secondary)]">
-                      Task items
-                    </ComicTitle>
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                      <ComicTitle level={4} className="text-[var(--comic-secondary)]">
+                        Task items
+                      </ComicTitle>
+                      <ComicButton variant="primary" size="sm" onClick={() => setEditing(true)}>
+                        Edit prompts
+                      </ComicButton>
+                    </div>
                     <div className="space-y-6 text-left">
                       {itemSections.map((section) => (
                         <div key={`section-${section.sectionIndex}`}>
@@ -191,7 +240,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                 </div>
               </ComicCard>
 
-              <SubmissionsDashboard taskId={params.taskId} />
+              <SubmissionsDashboard taskId={params.taskId} refreshKey={submissionsRefreshKey} />
             </>
           ) : null}
         </section>

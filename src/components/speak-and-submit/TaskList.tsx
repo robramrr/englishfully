@@ -51,6 +51,11 @@ export default function TaskList({ tasks, onRefresh }: TaskListProps) {
                 View task & submissions
               </ComicButton>
             </Link>
+            <Link href={`/teacher-resources/speak-and-submit/${task.id}?edit=1`}>
+              <ComicButton variant="primary" size="sm" className="w-full">
+                Edit task
+              </ComicButton>
+            </Link>
             <Link href={`/teacher-resources/speak-and-submit/${task.id}/print`}>
               <ComicButton variant="warning" size="sm" className="w-full">
                 Printable handout

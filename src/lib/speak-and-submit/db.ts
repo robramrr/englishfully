@@ -134,12 +134,7 @@ function rowToSubmission(row: Record<string, unknown>): SpeakSubmission {
   };
 }
 
-export async function createTask(
-  payload: CreateTaskPayload,
-  studentUrl: string
-): Promise<{ task: SpeakTask; items: SpeakTaskItem[] }> {
-  await ensureSchema();
-  const taskId = nanoid(21);
+function prepareSections(payload: CreateTaskPayload) {
   const sections = payload.sections.map((section) => ({
     item_type: section.item_type,
     max_recording_seconds: Math.min(
@@ -161,6 +156,16 @@ export async function createTask(
 
   const taskType = deriveTaskType(sections);
   const maxRecordingSeconds = Math.max(...sections.map((section) => section.max_recording_seconds));
+  return { sections, taskType, maxRecordingSeconds };
+}
+
+export async function createTask(
+  payload: CreateTaskPayload,
+  studentUrl: string
+): Promise<{ task: SpeakTask; items: SpeakTaskItem[] }> {
+  await ensureSchema();
+  const taskId = nanoid(21);
+  const { sections, taskType, maxRecordingSeconds } = prepareSections(payload);
 
   await sql`
     INSERT INTO speak_tasks (id, title, task_type, class_name, max_recording_seconds, qr_code_url)
@@ -207,6 +212,102 @@ export async function createTask(
 
   const { rows } = await sql`SELECT * FROM speak_tasks WHERE id = ${taskId}`;
   return { task: rowToTask(rows[0]), items: createdItems };
+}
+
+export async function updateTask(
+  taskId: string,
+  payload: CreateTaskPayload
+): Promise<{ task: SpeakTask; items: SpeakTaskItem[]; removedAudioUrls: string[] }> {
+  await ensureSchema();
+  const existing = await getTaskById(taskId);
+  if (!existing) throw new Error('Task not found');
+
+  const { sections, taskType, maxRecordingSeconds } = prepareSections(payload);
+  const existingItems = await getTaskItems(taskId);
+  const existingIds = new Set(existingItems.map((item) => item.id));
+  const keptIds = new Set<string>();
+  const savedItems: SpeakTaskItem[] = [];
+  let orderIndex = 0;
+
+  for (let sectionIndex = 0; sectionIndex < sections.length; sectionIndex += 1) {
+    const section = sections[sectionIndex];
+    for (const item of section.items) {
+      const isUpdate = Boolean(item.id && existingIds.has(item.id));
+      const itemId = isUpdate ? item.id! : nanoid(21);
+      if (isUpdate) keptIds.add(itemId);
+
+      if (isUpdate) {
+        await sql`
+          UPDATE speak_task_items
+          SET
+            order_index = ${orderIndex},
+            content = ${item.content},
+            item_type = ${section.item_type},
+            section_index = ${sectionIndex},
+            max_recording_seconds = ${section.max_recording_seconds},
+            prompt_rules = ${item.prompt_rules ?? null},
+            prompt_example = ${item.prompt_example ?? null}
+          WHERE id = ${itemId} AND task_id = ${taskId}
+        `;
+      } else {
+        await sql`
+          INSERT INTO speak_task_items (
+            id, task_id, order_index, content, item_type, section_index, max_recording_seconds,
+            prompt_rules, prompt_example
+          )
+          VALUES (
+            ${itemId},
+            ${taskId},
+            ${orderIndex},
+            ${item.content},
+            ${section.item_type},
+            ${sectionIndex},
+            ${section.max_recording_seconds},
+            ${item.prompt_rules ?? null},
+            ${item.prompt_example ?? null}
+          )
+        `;
+      }
+
+      savedItems.push({
+        id: itemId,
+        task_id: taskId,
+        order_index: orderIndex,
+        content: item.content,
+        item_type: section.item_type,
+        section_index: sectionIndex,
+        max_recording_seconds: section.max_recording_seconds,
+        prompt_rules: item.prompt_rules ?? null,
+        prompt_example: item.prompt_example ?? null,
+      });
+      orderIndex += 1;
+    }
+  }
+
+  const removedAudioUrls: string[] = [];
+  for (const oldItem of existingItems) {
+    if (keptIds.has(oldItem.id)) continue;
+    const { rows } = await sql`
+      SELECT audio_url FROM speak_submissions WHERE task_item_id = ${oldItem.id}
+    `;
+    for (const row of rows) {
+      if (row.audio_url) removedAudioUrls.push(row.audio_url as string);
+    }
+    await sql`DELETE FROM speak_task_items WHERE id = ${oldItem.id} AND task_id = ${taskId}`;
+  }
+
+  await sql`
+    UPDATE speak_tasks
+    SET
+      title = ${payload.title.trim()},
+      task_type = ${taskType},
+      class_name = ${payload.class_name.trim()},
+      max_recording_seconds = ${maxRecordingSeconds}
+    WHERE id = ${taskId}
+  `;
+
+  const { rows } = await sql`SELECT * FROM speak_tasks WHERE id = ${taskId}`;
+  return { task: rowToTask(rows[0]), items: savedItems, removedAudioUrls };
 }
 
 export async function listTasks(): Promise<SpeakTask[]> {

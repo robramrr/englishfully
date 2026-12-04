@@ -5,6 +5,10 @@
 export const LOGO_URL =
   "https://res.cloudinary.com/dkbf7tvcx/image/upload/v1779780445/englishfully/logo/englishfully-01.png";
 
+/** Thailand Board of Investment wordmark. */
+export const BOI_LOGO_URL =
+  "https://res.cloudinary.com/ktg8khoq/image/upload/v1796384100/boi-logo_ohyfxe.jpg";
+
 /** Homepage hero slide 1 background (CSS url) — not passed through next/image. */
 export const HERO_BACKGROUND_URL =
   "https://res.cloudinary.com/dkbf7tvcx/image/upload/v1777748303/englishfully/service/english-speaking-practic-1-and-1-coaching.png";

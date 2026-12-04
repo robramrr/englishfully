@@ -36,6 +36,7 @@ interface ClassGroup {
 
 interface SubmissionsDashboardProps {
   taskId: string;
+  refreshKey?: number;
 }
 
 function studentKey(student: Pick<StudentGroup, 'class_number' | 'student_number' | 'student_name'>) {
@@ -112,7 +113,7 @@ function sortClasses(classes: ClassGroup[], sort: 'student_number' | 'submitted_
     });
 }
 
-export default function SubmissionsDashboard({ taskId }: SubmissionsDashboardProps) {
+export default function SubmissionsDashboard({ taskId, refreshKey = 0 }: SubmissionsDashboardProps) {
   const [students, setStudents] = useState<StudentGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [sort, setSort] = useState<'student_number' | 'submitted_at'>('student_number');
@@ -144,7 +145,7 @@ export default function SubmissionsDashboard({ taskId }: SubmissionsDashboardPro
   useEffect(() => {
     loadSubmissions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskId]);
+  }, [taskId, refreshKey]);
 
   const classGroups = useMemo(
     () => sortClasses(groupStudentsByClass(students), sort),

@@ -13,6 +13,7 @@ import ComicFeatureChecklist, {
   ONE_ON_ONE_HOME_CHECKLIST_BADGE_COLORS,
 } from "../components/ComicFeatureChecklist";
 import {
+  BOI_LOGO_URL,
   HERO_BACKGROUND_URL,
   HERO_CIRCLE_IMAGE_URL,
   HOME_ONLINE_ONE_ON_ONE_COACHING_URL,
@@ -101,6 +102,35 @@ function HomeHeroSlidePanel({
   );
 }
 
+function BoiEndorsementBadge() {
+  const { t } = useI18n();
+
+  return (
+    <div className="absolute left-3 top-3 z-30 sm:left-5 sm:top-4 md:left-6 md:top-5">
+      <div
+        role="img"
+        aria-label={t.home.boiBadgeAlt}
+        className="w-max max-w-[calc(100vw-2rem)] rounded-xl border-[3px] border-[var(--comic-black)] bg-white px-2.5 py-2 comic-shadow-md sm:px-3 sm:py-2.5"
+      >
+        <p
+          aria-hidden
+          className="mb-1 whitespace-nowrap text-left text-[11px] font-extrabold leading-none tracking-wide text-[var(--brand-navy)] sm:text-xs"
+        >
+          {t.home.boiBadgeLabel}
+        </p>
+        <img
+          src={BOI_LOGO_URL}
+          alt=""
+          width={640}
+          height={250}
+          decoding="async"
+          className="h-auto w-[9.25rem] object-contain sm:w-[11rem]"
+        />
+      </div>
+    </div>
+  );
+}
+
 // Home Section
 function HomeSection() {
   const { t } = useI18n();
@@ -161,10 +191,11 @@ function HomeSection() {
       aria-roledescription="carousel"
       aria-label={t.home.heroCarouselAriaLabel}
     >
+      <BoiEndorsementBadge />
       {/* Slide 1 — original hero */}
       <HomeHeroSlidePanel
         active={slide === 0}
-        className="max-md:items-stretch max-md:justify-start max-md:py-10 max-md:pt-12 max-md:pb-4"
+        className="max-md:items-stretch max-md:justify-start max-md:pt-28 max-md:pb-4"
       >
         <div
           className="absolute inset-0 z-0 comic-bg-accent comic-pattern-zigzag"
@@ -299,7 +330,7 @@ function HomeSection() {
       {/* Slide 2 — EnglishFeed: copy left, framed video right */}
       <HomeHeroSlidePanel
         active={slide === 1}
-        className="max-md:items-stretch max-md:justify-start max-md:py-10 max-md:pt-12 max-md:pb-4 md:!items-stretch md:!py-16"
+        className="max-md:items-stretch max-md:justify-start max-md:pt-28 max-md:pb-4 md:!items-stretch md:!py-16"
       >
         <div
           className="absolute inset-0 z-0 comic-bg-accent comic-pattern-zigzag"

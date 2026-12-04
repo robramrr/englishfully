@@ -31,6 +31,8 @@
     "heroSlide2DescriptorsLine2": "ปรับ · พัฒนา",
     "heroSlide2Cta": "EnglishFeed",
     "heroSlide2ImageAlt": "วิดีโอสาธิตแอป EnglishFeed แสดงประสบการณ์การเรียนรู้",
+    "boiBadgeLabel": "รับรองโดย",
+    "boiBadgeAlt": "ได้รับการรับรองจากสำนักงานคณะกรรมการส่งเสริมการลงทุน",
     "startLearning": "ทดลองเรียน 1-on-1 ฟรี",
     "personalizedTitle": "🎯 การเรียนรู้เฉพาะบุคคล",
     "personalizedDesc": "บทเรียนที่ขับเคลื่อนด้วย AI ที่ปรับให้เหมาะกับรูปแบบและจังหวะการเรียนรู้ของคุณ",
@@ -148,7 +150,8 @@
     "googlePlay": "GOOGLE PLAY",
     "legalName": "Englishfully Co., Ltd.",
     "businessAddress": "Level 11 540 Phloen Chit Rd, Lumphini, Pathum Wan, Bangkok 10330",
-    "addressLabel": "ที่อยู่:"
+    "addressLabel": "ที่อยู่:",
+    "boiEndorsement": "ได้รับการรับรองจากสำนักงานคณะกรรมการส่งเสริมการลงทุน (BOI)"
   },
   "about": {
     "heroTitle": "🏢 เกี่ยวกับเรา",

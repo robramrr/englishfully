@@ -59,6 +59,7 @@ export function formatTaskTypesFromItems(
 }
 
 export interface TaskItemInput {
+  id?: string;
   content: string;
   prompt_rules?: string;
   prompt_example?: string;
@@ -76,7 +77,9 @@ export function normalizeTaskItemInput(
   if (typeof item === 'string') {
     return { content: item.trim() };
   }
+  const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : undefined;
   return {
+    id,
     content: String(item.content ?? '').trim(),
     prompt_rules: item.prompt_rules?.trim() || undefined,
     prompt_example: item.prompt_example?.trim() || undefined,

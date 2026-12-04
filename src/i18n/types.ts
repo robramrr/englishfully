@@ -33,6 +33,8 @@ export interface Translations {
     heroSlide2DescriptorsLine2: string;
     heroSlide2Cta: string;
     heroSlide2ImageAlt: string;
+    boiBadgeLabel: string;
+    boiBadgeAlt: string;
     startLearning: string;
     personalizedTitle: string;
     personalizedDesc: string;
@@ -151,6 +153,7 @@ export interface Translations {
     legalName: string;
     businessAddress: string;
     addressLabel: string;
+    boiEndorsement: string;
   };
   about: Record<string, string>;
   rdTechnology: Record<string, string>;
