@@ -146,8 +146,11 @@ function BoiRecognitionSection() {
   ];
 
   return (
-    <section aria-label={t.footer.boiEndorsement} className="border-y-[6px] border-[var(--comic-black)] bg-white">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 sm:grid-cols-3 sm:items-stretch sm:gap-6 sm:py-10">
+    <section
+      aria-label={t.footer.boiEndorsement}
+      className="border-t-[6px] border-[var(--comic-black)] bg-[linear-gradient(to_bottom,var(--brand-white)_0%,var(--brand-white)_62%,var(--comic-light)_100%)]"
+    >
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pb-16 pt-8 sm:grid-cols-3 sm:items-stretch sm:gap-6 sm:pb-24 sm:pt-10">
         {items.map((item) => (
           <div key={item.title} className="flex h-full flex-col items-center text-center">
             <p className="flex w-full max-w-xs items-end justify-center text-sm font-extrabold uppercase leading-snug tracking-wide text-[var(--brand-navy)] sm:min-h-[5.5rem] sm:flex-1 sm:text-base">
