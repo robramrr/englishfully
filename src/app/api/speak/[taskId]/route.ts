@@ -50,6 +50,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
           prompt_example: item.prompt_example,
           prompt_focus_label: item.prompt_focus_label,
           prompt_focus_tags: item.prompt_focus_tags,
+          prompt_response_mode: item.prompt_response_mode,
         })),
       },
       {

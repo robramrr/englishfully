@@ -18,6 +18,7 @@ import {
   TASK_TYPE_LABELS,
   formatTaskTypesFromItems,
   groupTaskItemsBySection,
+  sectionChoosesOnePrompt,
 } from '@/lib/speak-and-submit/types';
 
 interface TaskDetailPageProps {
@@ -181,17 +182,25 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                             <ol className="space-y-3">
                               {section.items.length > 1 ? (
                                 <ComicText className="text-[var(--comic-secondary)] font-bold text-sm">
-                                  Student chooses one prompt:
+                                  {sectionChoosesOnePrompt(section.items)
+                                    ? 'Student chooses one prompt:'
+                                    : 'Students answer every prompt:'}
                                 </ComicText>
                               ) : null}
-                              {section.items.map((item, index) => (
+                              {section.items.map((item, index) => {
+                                const choosesOne = sectionChoosesOnePrompt(section.items);
+                                return (
                                 <li
                                   key={item.id}
                                   className="comic-border bg-white p-4 rounded-lg text-[var(--comic-dark)] font-bold space-y-2"
                                 >
-                                  {section.items.length > 1 ? (
+                                  {choosesOne ? (
                                     <ComicText className="text-[var(--comic-secondary)] text-sm">
                                       Option {index + 1}
+                                    </ComicText>
+                                  ) : section.items.length > 1 ? (
+                                    <ComicText className="text-[var(--comic-secondary)] text-sm">
+                                      {index + 1}.
                                     </ComicText>
                                   ) : null}
                                   <div>{item.content}</div>
@@ -213,7 +222,8 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                                     className="text-sm"
                                   />
                                 </li>
-                              ))}
+                                );
+                              })}
                             </ol>
                           ) : (
                             <ol className="space-y-3">

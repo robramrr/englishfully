@@ -131,7 +131,7 @@ function BoiRecognitionSection() {
           width={447}
           height={447}
           decoding="async"
-          className="h-20 w-20 object-contain"
+          className="h-24 w-24 object-contain"
         />
       ),
     },
@@ -148,15 +148,15 @@ function BoiRecognitionSection() {
   return (
     <section
       aria-label={t.footer.boiEndorsement}
-      className="border-t-[6px] border-[var(--comic-black)] bg-[linear-gradient(to_bottom,var(--brand-white)_0%,var(--brand-white)_82%,var(--comic-light)_100%)]"
+      className="border-t-[6px] border-[var(--comic-black)] bg-[linear-gradient(to_bottom,var(--brand-white)_0%,var(--brand-white)_58%,var(--comic-light)_100%)]"
     >
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pb-8 pt-5 sm:grid-cols-3 sm:items-stretch sm:gap-6 sm:pb-10 sm:pt-6">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pb-12 pt-3 sm:grid-cols-3 sm:items-stretch sm:gap-6 sm:pb-16 sm:pt-4">
         {items.map((item) => (
           <div key={item.title} className="flex h-full flex-col items-center text-center">
             <p className="flex w-full max-w-xs items-end justify-center text-sm font-extrabold uppercase leading-snug tracking-wide text-[var(--brand-navy)] sm:min-h-[5.5rem] sm:flex-1 sm:text-base">
               {item.title}
             </p>
-            <div className="mt-4 flex h-20 items-center justify-center">{item.visual}</div>
+            <div className="mt-4 flex h-24 items-center justify-center">{item.visual}</div>
           </div>
         ))}
       </div>

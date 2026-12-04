@@ -2,6 +2,7 @@ import type { CreateTaskPayload, TaskSectionInput } from './types';
 import {
   ITEM_TASK_TYPES,
   getDefaultMaxRecordingSeconds,
+  normalizePromptResponseMode,
   normalizeTaskItemInput,
 } from './types';
 
@@ -22,6 +23,9 @@ export function normalizeSection(section: TaskSectionInput): TaskSectionInput | 
   return {
     item_type: itemType,
     max_recording_seconds: maxSeconds,
+    ...(itemType === 'prompt'
+      ? { prompt_response_mode: normalizePromptResponseMode(section.prompt_response_mode) }
+      : {}),
     items,
   };
 }

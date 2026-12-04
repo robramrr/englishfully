@@ -13,8 +13,17 @@ import ComicButton from '../ComicButton';
 import ComicCard from '../ComicCard';
 import ComicText from '../ComicText';
 import ComicTitle from '../ComicTitle';
-import type { ItemTaskType, SpeakTask, SpeakTaskItem } from '@/lib/speak-and-submit/types';
-import { getDefaultMaxRecordingSeconds, groupTaskItemsBySection } from '@/lib/speak-and-submit/types';
+import type {
+  ItemTaskType,
+  PromptResponseMode,
+  SpeakTask,
+  SpeakTaskItem,
+} from '@/lib/speak-and-submit/types';
+import {
+  getDefaultMaxRecordingSeconds,
+  groupTaskItemsBySection,
+  normalizePromptResponseMode,
+} from '@/lib/speak-and-submit/types';
 
 const TASK_TYPE_OPTIONS: Array<{
   value: ItemTaskType;
@@ -46,6 +55,7 @@ interface SectionState {
   id: string;
   item_type: ItemTaskType;
   max_recording_seconds: number;
+  prompt_response_mode: PromptResponseMode;
   items: ItemDraft[];
   prompts: PromptDraft[];
 }
@@ -63,6 +73,7 @@ function createSection(itemType: ItemTaskType = 'single_sentence'): SectionState
     id: crypto.randomUUID(),
     item_type: itemType,
     max_recording_seconds: getDefaultMaxRecordingSeconds(itemType),
+    prompt_response_mode: 'all_required',
     items: [emptyItem()],
     prompts: [emptyPrompt()],
   };
@@ -82,6 +93,7 @@ function sectionsFromItems(items: SpeakTaskItem[]): SectionState[] {
         id: crypto.randomUUID(),
         item_type: group.itemType,
         max_recording_seconds: maxRecordingSeconds,
+        prompt_response_mode: normalizePromptResponseMode(group.items[0]?.prompt_response_mode),
         items: [emptyItem()],
         prompts: group.items.map((item) => ({
           id: item.id,
@@ -99,6 +111,7 @@ function sectionsFromItems(items: SpeakTaskItem[]): SectionState[] {
       id: crypto.randomUUID(),
       item_type: group.itemType,
       max_recording_seconds: maxRecordingSeconds,
+      prompt_response_mode: 'all_required',
       items: group.items.map((item) => ({ id: item.id, content: item.content })),
       prompts: [emptyPrompt()],
     };
@@ -182,6 +195,7 @@ export default function CreateTaskForm({
         ...section,
         item_type: nextType,
         max_recording_seconds: getDefaultMaxRecordingSeconds(nextType),
+        prompt_response_mode: section.prompt_response_mode ?? 'all_required',
         items:
           nextType === 'single_sentence'
             ? [sourceItems[0] ?? emptyItem()]
@@ -298,6 +312,7 @@ export default function CreateTaskForm({
       return {
         item_type: section.item_type,
         max_recording_seconds: section.max_recording_seconds,
+        prompt_response_mode: section.prompt_response_mode,
         items: section.prompts
           .filter((prompt) => prompt.content.trim())
           .map((prompt) => ({
@@ -396,7 +411,7 @@ export default function CreateTaskForm({
       <ComicText className="text-[var(--comic-dark)] font-bold mb-6">
         {isEditing
           ? 'Change the title, class, or any prompt. Editing a prompt keeps existing student recordings attached to it. Removing a prompt deletes those recordings.'
-          : 'Build one QR-code homework task. Add multiple parts if you want — for example, a single sentence plus a vocabulary list. For open prompts, add several options — students choose one to answer.'}
+          : 'Build one QR-code homework task. Add multiple parts if you want — for example, a single sentence plus a vocabulary list. Open prompts can be an interview, where every prompt is required, or a choice, where students pick one.'}
       </ComicText>
 
       <form onSubmit={handleSubmit} className="space-y-6 text-left">
@@ -518,11 +533,55 @@ export default function CreateTaskForm({
                   {isPrompt ? (
                     <>
                       <ComicText className="text-[var(--comic-dark)] font-bold">
+                        How students answer
+                      </ComicText>
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSection(section.id, (current) => ({
+                              ...current,
+                              prompt_response_mode: 'all_required',
+                            }))
+                          }
+                          className={`comic-border rounded-lg px-4 py-3 text-left transition-transform hover:scale-[1.02] ${
+                            section.prompt_response_mode === 'all_required'
+                              ? 'comic-bg-secondary comic-text-white comic-shadow-md'
+                              : 'bg-white text-[var(--comic-dark)]'
+                          }`}
+                        >
+                          <span className="block font-bold">Answer every prompt</span>
+                          <span className="mt-1 block text-sm font-bold leading-snug">
+                            Interview. Students record each prompt in order.
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSection(section.id, (current) => ({
+                              ...current,
+                              prompt_response_mode: 'choose_one',
+                            }))
+                          }
+                          className={`comic-border rounded-lg px-4 py-3 text-left transition-transform hover:scale-[1.02] ${
+                            section.prompt_response_mode === 'choose_one'
+                              ? 'comic-bg-secondary comic-text-white comic-shadow-md'
+                              : 'bg-white text-[var(--comic-dark)]'
+                          }`}
+                        >
+                          <span className="block font-bold">Choose one prompt</span>
+                          <span className="mt-1 block text-sm font-bold leading-snug">
+                            Students pick one option. The handout labels Option 1, Option 2…
+                          </span>
+                        </button>
+                      </div>
+                      <ComicText className="text-[var(--comic-dark)] font-bold">
                         Speaking prompts
                       </ComicText>
                       <ComicText className="text-[var(--comic-dark)] text-sm">
-                        Add multiple prompts. Each student chooses one to answer. Include rules and
-                        an example for each prompt.
+                        {section.prompt_response_mode === 'choose_one'
+                          ? 'Add the options. Each student chooses one to answer. The printout labels them Option 1, Option 2, and so on.'
+                          : 'Add the questions in order. Every student answers all of them. The printout lists the questions without Option labels.'}
                       </ComicText>
                       {section.prompts.map((prompt, index) => (
                         <div
@@ -530,7 +589,9 @@ export default function CreateTaskForm({
                           className="comic-border rounded-lg p-4 space-y-3 bg-[var(--comic-light)]"
                         >
                           <ComicText className="text-[var(--comic-secondary)] font-bold">
-                            Prompt {index + 1}
+                            {section.prompt_response_mode === 'choose_one'
+                              ? `Option ${index + 1}`
+                              : `Question ${index + 1}`}
                           </ComicText>
                           <div>
                             <ComicText className="text-[var(--comic-dark)] font-bold mb-1 text-sm">

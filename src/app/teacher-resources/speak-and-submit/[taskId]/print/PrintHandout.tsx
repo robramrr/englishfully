@@ -6,7 +6,11 @@ import ComicText from '../../../../../components/ComicText';
 import ComicTitle from '../../../../../components/ComicTitle';
 import PromptFocusLine from '../../../../../components/speak-and-submit/PromptFocusLine';
 import type { SpeakTask, SpeakTaskItem } from '@/lib/speak-and-submit/types';
-import { TASK_TYPE_LABELS, groupTaskItemsBySection } from '@/lib/speak-and-submit/types';
+import {
+  TASK_TYPE_LABELS,
+  groupTaskItemsBySection,
+  sectionChoosesOnePrompt,
+} from '@/lib/speak-and-submit/types';
 
 interface PrintHandoutProps {
   task: SpeakTask;
@@ -25,8 +29,8 @@ export default function PrintHandout({
 }: PrintHandoutProps) {
   const sections = groupTaskItemsBySection(items);
   const hasMultipleParts = sections.length > 1;
-  const hasMultiPromptSection = sections.some(
-    (section) => section.itemType === 'prompt' && section.items.length > 1
+  const hasChooseOneSection = sections.some(
+    (section) => section.itemType === 'prompt' && sectionChoosesOnePrompt(section.items)
   );
 
   return (
@@ -194,7 +198,7 @@ export default function PrintHandout({
                   Speaking Task
                 </span>
               </ComicTitle>
-              {hasMultiPromptSection ? (
+              {hasChooseOneSection ? (
                 <p className="print-choose-prompt text-[var(--comic-secondary)]">
                   Choose one prompt:
                 </p>
@@ -221,14 +225,19 @@ export default function PrintHandout({
                       </li>
                     ) : section.itemType === 'prompt' ? (
                       <li className="print-prompt-section space-y-2">
-                        {section.items.map((item, index) => (
+                        {section.items.map((item, index) => {
+                          const choosesOne = sectionChoosesOnePrompt(section.items);
+                          return (
                           <div
                             key={item.id}
                             className="print-prompt-option border-4 border-[var(--comic-black)] p-2 leading-snug space-y-1"
                           >
                             <p className="flex items-baseline justify-between gap-3 text-[var(--comic-dark)]">
-                              <span className="print-prompt-title">{item.content}</span>
-                              {section.items.length > 1 ? (
+                              <span className="print-prompt-title">
+                                {!choosesOne && section.items.length > 1 ? `${index + 1}. ` : ''}
+                                {item.content}
+                              </span>
+                              {choosesOne ? (
                                 <span className="print-prompt-option-label shrink-0 text-[var(--comic-secondary)] whitespace-nowrap">
                                   Option {index + 1}
                                 </span>
@@ -252,7 +261,8 @@ export default function PrintHandout({
                               className="print-prompt-focus leading-snug"
                             />
                           </div>
-                        ))}
+                          );
+                        })}
                       </li>
                     ) : (
                       section.items.map((item, index) => (

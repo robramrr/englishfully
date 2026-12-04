@@ -1,6 +1,8 @@
 export type ItemTaskType = 'single_sentence' | 'sentence_set' | 'vocab_list' | 'prompt';
 export type TaskType = ItemTaskType | 'mixed';
 export type NameMode = 'nickname' | 'first_last';
+/** all_required: interview sequence. choose_one: student picks a single prompt. */
+export type PromptResponseMode = 'all_required' | 'choose_one';
 
 export const ITEM_TASK_TYPES: ItemTaskType[] = [
   'single_sentence',
@@ -21,7 +23,7 @@ export const STUDENT_TASK_TYPE_LABELS: Record<ItemTaskType, string> = {
   single_sentence: 'Say this sentence',
   sentence_set: 'Say each sentence',
   vocab_list: 'Say each word',
-  prompt: 'Choose a prompt and record your answer',
+  prompt: 'Record your answer',
 };
 
 export const DEFAULT_MAX_RECORDING_SECONDS: Record<ItemTaskType, number> = {
@@ -110,9 +112,20 @@ export function formatFocusLabel(label: string | null | undefined): string {
   return /[:.!?]$/.test(text) ? text : `${text}:`;
 }
 
+export function normalizePromptResponseMode(value: unknown): PromptResponseMode {
+  return value === 'choose_one' ? 'choose_one' : 'all_required';
+}
+
+export function sectionChoosesOnePrompt(
+  items: Array<{ prompt_response_mode?: PromptResponseMode | null }>
+): boolean {
+  return items.length > 1 && normalizePromptResponseMode(items[0]?.prompt_response_mode) === 'choose_one';
+}
+
 export interface TaskSectionInput {
   item_type: ItemTaskType;
   max_recording_seconds: number;
+  prompt_response_mode?: PromptResponseMode;
   items: TaskItemInput[];
 }
 
@@ -138,12 +151,13 @@ export function buildStudentRecordingItems<
     id: string;
     item_type: ItemTaskType;
     section_index: number;
+    prompt_response_mode?: PromptResponseMode | null;
   },
 >(items: T[], promptSelections: Record<number, string>): T[] {
   const groups = groupTaskItemsBySection(items);
   const result: T[] = [];
   for (const group of groups) {
-    if (group.itemType === 'prompt' && group.items.length > 1) {
+    if (group.itemType === 'prompt' && sectionChoosesOnePrompt(group.items)) {
       const selectedId = promptSelections[group.sectionIndex];
       if (!selectedId) {
         break;
@@ -158,13 +172,18 @@ export function buildStudentRecordingItems<
 }
 
 export function derivePromptSelectionsFromRecordings<
-  T extends { id: string; item_type: ItemTaskType; section_index: number },
+  T extends {
+    id: string;
+    item_type: ItemTaskType;
+    section_index: number;
+    prompt_response_mode?: PromptResponseMode | null;
+  },
 >(items: T[], recordingItemIds: string[]): Record<number, string> {
   const submittedIds = new Set(recordingItemIds);
   const selections: Record<number, string> = {};
 
   for (const group of groupTaskItemsBySection(items)) {
-    if (group.itemType === 'prompt' && group.items.length > 1) {
+    if (group.itemType === 'prompt' && sectionChoosesOnePrompt(group.items)) {
       const chosen = group.items.find((item) => submittedIds.has(item.id));
       if (chosen) {
         selections[group.sectionIndex] = chosen.id;
@@ -176,17 +195,26 @@ export function derivePromptSelectionsFromRecordings<
 }
 
 export function getExpectedSubmissionItems<
-  T extends { id: string; item_type: ItemTaskType; section_index: number },
+  T extends {
+    id: string;
+    item_type: ItemTaskType;
+    section_index: number;
+    prompt_response_mode?: PromptResponseMode | null;
+  },
 >(items: T[], recordingItemIds: string[]): T[] {
   const promptSelections = derivePromptSelectionsFromRecordings(items, recordingItemIds);
   return buildStudentRecordingItems(items, promptSelections);
 }
 
 export function getPromptSectionsNeedingChoice<
-  T extends { item_type: ItemTaskType; section_index: number },
+  T extends {
+    item_type: ItemTaskType;
+    section_index: number;
+    prompt_response_mode?: PromptResponseMode | null;
+  },
 >(items: T[]): number[] {
   return groupTaskItemsBySection(items)
-    .filter((group) => group.itemType === 'prompt' && group.items.length > 1)
+    .filter((group) => group.itemType === 'prompt' && sectionChoosesOnePrompt(group.items))
     .map((group) => group.sectionIndex);
 }
 
@@ -264,6 +292,7 @@ export interface SpeakTaskItem {
   prompt_example: string | null;
   prompt_focus_label: string | null;
   prompt_focus_tags: string[];
+  prompt_response_mode: PromptResponseMode | null;
 }
 
 export function groupTaskItemsBySection<
@@ -316,6 +345,7 @@ export interface PublicTask {
     prompt_example: string | null;
     prompt_focus_label: string | null;
     prompt_focus_tags: string[];
+    prompt_response_mode: PromptResponseMode | null;
   }>;
 }
 

@@ -16,6 +16,7 @@ import {
   buildStudentRecordingItems,
   getDefaultEntryConfig,
   getPromptSectionsNeedingChoice,
+  sectionChoosesOnePrompt,
   groupTaskItemsBySection,
   sortSpeakClassOptions,
 } from '@/lib/speak-and-submit/types';
@@ -223,12 +224,10 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
   );
   const canChangePromptChoice = useMemo(() => {
     if (!task || !currentItem || currentItem.item_type !== 'prompt') return false;
-    return (
-      task.items.filter(
-        (item) =>
-          item.item_type === 'prompt' && item.section_index === currentItem.section_index
-      ).length > 1
+    const sectionItems = task.items.filter(
+      (item) => item.item_type === 'prompt' && item.section_index === currentItem.section_index
     );
+    return sectionChoosesOnePrompt(sectionItems);
   }, [task, currentItem]);
 
   useEffect(() => {
@@ -316,11 +315,10 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
     if (!task || !currentItem || currentItem.item_type !== 'prompt') return;
 
     const sectionIndex = currentItem.section_index;
-    const sectionHasMultiplePrompts =
-      task.items.filter(
-        (item) => item.item_type === 'prompt' && item.section_index === sectionIndex
-      ).length > 1;
-    if (!sectionHasMultiplePrompts) return;
+    const sectionItems = task.items.filter(
+      (item) => item.item_type === 'prompt' && item.section_index === sectionIndex
+    );
+    if (!sectionChoosesOnePrompt(sectionItems)) return;
 
     recordingSessionRef.current += 1;
     releaseMicStream();

@@ -13,6 +13,7 @@ import {
   deriveTaskType,
   getDefaultMaxRecordingSeconds,
   normalizeFocusTags,
+  normalizePromptResponseMode,
   normalizeStudentNumber,
   normalizeTaskItemInput,
 } from './types';
@@ -87,6 +88,10 @@ export async function ensureSchema(): Promise<void> {
         ADD COLUMN IF NOT EXISTS prompt_focus_tags TEXT
       `;
       await sql`
+        ALTER TABLE speak_task_items
+        ADD COLUMN IF NOT EXISTS prompt_response_mode TEXT
+      `;
+      await sql`
         CREATE TABLE IF NOT EXISTS speak_submissions (
           id TEXT PRIMARY KEY,
           task_id TEXT NOT NULL REFERENCES speak_tasks(id) ON DELETE CASCADE,
@@ -133,6 +138,8 @@ function rowToItem(row: Record<string, unknown>, fallbackType?: ItemTaskType): S
     prompt_example: (row.prompt_example as string | null) ?? null,
     prompt_focus_label: (row.prompt_focus_label as string | null) ?? null,
     prompt_focus_tags: normalizeFocusTags(row.prompt_focus_tags),
+    prompt_response_mode:
+      row.item_type === 'prompt' ? normalizePromptResponseMode(row.prompt_response_mode) : null,
   };
 }
 
@@ -165,6 +172,10 @@ function prepareSections(payload: CreateTaskPayload) {
         section.max_recording_seconds || getDefaultMaxRecordingSeconds(section.item_type)
       )
     ),
+    prompt_response_mode:
+      section.item_type === 'prompt'
+        ? normalizePromptResponseMode(section.prompt_response_mode)
+        : undefined,
     items: section.items
       .map((item) => normalizeTaskItemInput(item))
       .filter((item) => item.content.length > 0),
@@ -214,7 +225,7 @@ export async function createTask(
       await sql`
         INSERT INTO speak_task_items (
           id, task_id, order_index, content, item_type, section_index, max_recording_seconds,
-          prompt_rules, prompt_example, prompt_focus_label, prompt_focus_tags
+          prompt_rules, prompt_example, prompt_focus_label, prompt_focus_tags, prompt_response_mode
         )
         VALUES (
           ${itemId},
@@ -227,7 +238,8 @@ export async function createTask(
           ${item.prompt_rules ?? null},
           ${item.prompt_example ?? null},
           ${item.prompt_focus_label ?? null},
-          ${focusTagsForDb(item.prompt_focus_tags)}
+          ${focusTagsForDb(item.prompt_focus_tags)},
+          ${section.prompt_response_mode ?? null}
         )
       `;
       createdItems.push({
@@ -242,6 +254,7 @@ export async function createTask(
         prompt_example: item.prompt_example ?? null,
         prompt_focus_label: item.prompt_focus_label ?? null,
         prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
+        prompt_response_mode: section.prompt_response_mode ?? null,
       });
       orderIndex += 1;
     }
@@ -285,14 +298,15 @@ export async function updateTask(
             prompt_rules = ${item.prompt_rules ?? null},
             prompt_example = ${item.prompt_example ?? null},
             prompt_focus_label = ${item.prompt_focus_label ?? null},
-            prompt_focus_tags = ${focusTagsForDb(item.prompt_focus_tags)}
+            prompt_focus_tags = ${focusTagsForDb(item.prompt_focus_tags)},
+            prompt_response_mode = ${section.prompt_response_mode ?? null}
           WHERE id = ${itemId} AND task_id = ${taskId}
         `;
       } else {
         await sql`
           INSERT INTO speak_task_items (
             id, task_id, order_index, content, item_type, section_index, max_recording_seconds,
-            prompt_rules, prompt_example, prompt_focus_label, prompt_focus_tags
+            prompt_rules, prompt_example, prompt_focus_label, prompt_focus_tags, prompt_response_mode
           )
           VALUES (
             ${itemId},
@@ -305,7 +319,8 @@ export async function updateTask(
             ${item.prompt_rules ?? null},
             ${item.prompt_example ?? null},
             ${item.prompt_focus_label ?? null},
-            ${focusTagsForDb(item.prompt_focus_tags)}
+            ${focusTagsForDb(item.prompt_focus_tags)},
+            ${section.prompt_response_mode ?? null}
           )
         `;
       }
@@ -322,6 +337,7 @@ export async function updateTask(
         prompt_example: item.prompt_example ?? null,
         prompt_focus_label: item.prompt_focus_label ?? null,
         prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
+        prompt_response_mode: section.prompt_response_mode ?? null,
       });
       orderIndex += 1;
     }
