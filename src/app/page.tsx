@@ -148,7 +148,7 @@ function BoiRecognitionSection() {
   return (
     <section
       aria-label={t.footer.boiEndorsement}
-      className="border-t-[6px] border-[var(--comic-black)] bg-[linear-gradient(to_bottom,var(--brand-white)_0%,var(--brand-white)_58%,var(--comic-light)_100%)]"
+      className="bg-[linear-gradient(to_bottom,var(--brand-white)_0%,var(--brand-white)_58%,var(--comic-light)_100%)]"
     >
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pb-12 pt-3 sm:grid-cols-3 sm:items-stretch sm:gap-6 sm:pb-16 sm:pt-4">
         {items.map((item) => (
