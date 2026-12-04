@@ -9,6 +9,7 @@ import ComicText from '../../../../components/ComicText';
 import ComicTitle from '../../../../components/ComicTitle';
 import Footer from '../../../../components/Footer';
 import CreateTaskForm from '../../../../components/speak-and-submit/CreateTaskForm';
+import PromptFocusLine from '../../../../components/speak-and-submit/PromptFocusLine';
 import SubmissionsDashboard from '../../../../components/speak-and-submit/SubmissionsDashboard';
 import TeacherAuthGate from '../../../../components/speak-and-submit/TeacherAuthGate';
 import { generateQrDataUrl } from '@/lib/speak-and-submit/qr';
@@ -130,6 +131,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                 taskId={task.id}
                 initialTitle={task.title}
                 initialClassName={task.class_name}
+                initialTeacherName={task.teacher_name}
                 initialItems={items}
                 onCancel={closeEditor}
                 onSaved={(nextTask, nextItems) => {
@@ -149,7 +151,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                   {task.title}
                 </ComicTitle>
                 <ComicText className="text-[var(--comic-dark)] font-bold mb-1">
-                  Class: {task.class_name}
+                  {task.teacher_name ? `${task.teacher_name} · ` : ''}Class: {task.class_name}
                 </ComicText>
                 <ComicText className="text-[var(--comic-dark)] mb-4">
                   {task.task_type === 'mixed'
@@ -205,6 +207,11 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                                       {item.prompt_example}
                                     </ComicText>
                                   ) : null}
+                                  <PromptFocusLine
+                                    label={item.prompt_focus_label}
+                                    tags={item.prompt_focus_tags}
+                                    className="text-sm"
+                                  />
                                 </li>
                               ))}
                             </ol>

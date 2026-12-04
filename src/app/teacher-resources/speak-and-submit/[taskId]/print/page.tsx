@@ -18,7 +18,7 @@ export default async function PrintPage({ params }: PrintPageProps) {
   if (!task) notFound();
 
   const items = await getTaskItems(params.taskId);
-  const teacherName = await getTeacherName();
+  const teacherName = task.teacher_name || (await getTeacherName());
   const studentUrl = task.qr_code_url || getStudentTaskUrl(params.taskId);
   const qrCode = await generateQrDataUrl(studentUrl);
 

@@ -63,6 +63,51 @@ export interface TaskItemInput {
   content: string;
   prompt_rules?: string;
   prompt_example?: string;
+  prompt_focus_label?: string;
+  prompt_focus_tags?: string[];
+}
+
+export function normalizeFocusTags(value: unknown): string[] {
+  const raw: string[] = [];
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      if (typeof entry === 'string') raw.push(entry);
+    }
+  } else if (typeof value === 'string' && value.trim()) {
+    const trimmed = value.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        if (Array.isArray(parsed)) {
+          for (const entry of parsed) {
+            if (typeof entry === 'string') raw.push(entry);
+          }
+        }
+      } catch {
+        raw.push(...trimmed.split(','));
+      }
+    } else {
+      raw.push(...trimmed.split(','));
+    }
+  }
+
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const entry of raw) {
+    const tag = entry.trim();
+    if (!tag) continue;
+    const key = tag.toLocaleLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(tag);
+  }
+  return tags;
+}
+
+export function formatFocusLabel(label: string | null | undefined): string {
+  const trimmed = (label ?? '').trim();
+  const text = trimmed || 'Remember to use';
+  return /[:.!?]$/.test(text) ? text : `${text}:`;
 }
 
 export interface TaskSectionInput {
@@ -83,6 +128,8 @@ export function normalizeTaskItemInput(
     content: String(item.content ?? '').trim(),
     prompt_rules: item.prompt_rules?.trim() || undefined,
     prompt_example: item.prompt_example?.trim() || undefined,
+    prompt_focus_label: item.prompt_focus_label?.trim() || undefined,
+    prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
   };
 }
 
@@ -200,6 +247,7 @@ export interface SpeakTask {
   task_type: TaskType;
   class_name: string;
   max_recording_seconds: number;
+  teacher_name: string;
   qr_code_url: string | null;
   created_at: string;
 }
@@ -214,6 +262,8 @@ export interface SpeakTaskItem {
   max_recording_seconds: number | null;
   prompt_rules: string | null;
   prompt_example: string | null;
+  prompt_focus_label: string | null;
+  prompt_focus_tags: string[];
 }
 
 export function groupTaskItemsBySection<
@@ -252,6 +302,7 @@ export interface PublicTask {
   title: string;
   task_type: TaskType;
   class_name: string;
+  teacher_name: string;
   max_recording_seconds: number;
   entry_config: SpeakEntryConfig;
   items: Array<{
@@ -263,12 +314,15 @@ export interface PublicTask {
     max_recording_seconds: number | null;
     prompt_rules: string | null;
     prompt_example: string | null;
+    prompt_focus_label: string | null;
+    prompt_focus_tags: string[];
   }>;
 }
 
 export interface CreateTaskPayload {
   title: string;
   class_name: string;
+  teacher_name?: string;
   sections: TaskSectionInput[];
 }
 

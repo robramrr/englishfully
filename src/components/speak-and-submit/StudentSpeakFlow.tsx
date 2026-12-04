@@ -8,6 +8,7 @@ import ComicCard from '../ComicCard';
 import ComicText from '../ComicText';
 import ComicTitle from '../ComicTitle';
 import ComicAudioPlayer from '../ComicAudioPlayer';
+import PromptFocusLine from './PromptFocusLine';
 import type { ItemTaskType, PublicTask } from '@/lib/speak-and-submit/types';
 import {
   STUDENT_LETTER_OPTIONS,
@@ -38,6 +39,8 @@ interface PromptOptionDisplayProps {
   optionLabel?: string;
   rules?: string | null;
   example?: string | null;
+  focusLabel?: string | null;
+  focusTags?: string[] | null;
   className?: string;
 }
 
@@ -46,6 +49,8 @@ function PromptOptionDisplay({
   optionLabel,
   rules,
   example,
+  focusLabel,
+  focusTags,
   className = '',
 }: PromptOptionDisplayProps) {
   return (
@@ -70,6 +75,7 @@ function PromptOptionDisplay({
           {example}
         </p>
       ) : null}
+      <PromptFocusLine label={focusLabel} tags={focusTags} className="student-prompt-focus text-[var(--comic-dark)]" />
     </div>
   );
 }
@@ -731,7 +737,8 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           font-size: 15px;
           font-weight: normal;
         }
-        .speak-page .student-prompt-example {
+        .speak-page .student-prompt-example,
+        .speak-page .student-prompt-focus {
           font-size: 15px;
           font-weight: normal;
         }
@@ -750,6 +757,9 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
             </span>
           </ComicTitle>
           <ComicText className="text-[var(--comic-dark)] font-bold">{task.title}</ComicText>
+          {task.teacher_name ? (
+            <ComicText className="text-[var(--comic-dark)] font-bold">{task.teacher_name}</ComicText>
+          ) : null}
           <ComicText className="text-[var(--comic-dark)]">Class {task.class_name}</ComicText>
         </div>
 
@@ -904,6 +914,8 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                   content={currentItem?.content ?? ''}
                   rules={currentItem?.prompt_rules}
                   example={currentItem?.prompt_example}
+                  focusLabel={currentItem?.prompt_focus_label}
+                  focusTags={currentItem?.prompt_focus_tags}
                 />
               ) : (
                 <ComicText className="text-[var(--comic-dark)] font-bold text-xl leading-relaxed">
@@ -997,6 +1009,8 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                     optionLabel={`Option ${index + 1}`}
                     rules={option.prompt_rules}
                     example={option.prompt_example}
+                    focusLabel={option.prompt_focus_label}
+                    focusTags={option.prompt_focus_tags}
                   />
                 </button>
               ))}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import {
@@ -37,6 +37,9 @@ interface PromptDraft {
   content: string;
   rules: string;
   example: string;
+  focusLabel: string;
+  focusTags: string[];
+  tagDraft: string;
 }
 
 interface SectionState {
@@ -52,7 +55,7 @@ function emptyItem(): ItemDraft {
 }
 
 function emptyPrompt(): PromptDraft {
-  return { content: '', rules: '', example: '' };
+  return { content: '', rules: '', example: '', focusLabel: '', focusTags: [], tagDraft: '' };
 }
 
 function createSection(itemType: ItemTaskType = 'single_sentence'): SectionState {
@@ -85,6 +88,9 @@ function sectionsFromItems(items: SpeakTaskItem[]): SectionState[] {
           content: item.content,
           rules: item.prompt_rules ?? '',
           example: item.prompt_example ?? '',
+          focusLabel: item.prompt_focus_label ?? '',
+          focusTags: item.prompt_focus_tags ?? [],
+          tagDraft: '',
         })),
       };
     }
@@ -105,6 +111,7 @@ interface CreateTaskFormProps {
   initialTitle?: string;
   initialClassName?: string;
   initialItems?: SpeakTaskItem[];
+  initialTeacherName?: string;
   onSaved?: (task: SpeakTask, items: SpeakTaskItem[]) => void;
   onCancel?: () => void;
 }
@@ -115,17 +122,36 @@ export default function CreateTaskForm({
   initialTitle = '',
   initialClassName = '',
   initialItems,
+  initialTeacherName = '',
   onSaved,
   onCancel,
 }: CreateTaskFormProps) {
   const isEditing = Boolean(taskId);
   const [title, setTitle] = useState(initialTitle);
   const [className, setClassName] = useState(initialClassName);
+  const [teacherName, setTeacherName] = useState(initialTeacherName);
   const [sections, setSections] = useState<SectionState[]>(() =>
     initialItems ? sectionsFromItems(initialItems) : [createSection()]
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (initialTeacherName.trim()) return;
+    let cancelled = false;
+    fetch('/api/speak-and-submit/settings')
+      .then((response) => response.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (typeof data.teacher_name === 'string' && data.teacher_name.trim()) {
+          setTeacherName((current) => (current.trim() ? current : data.teacher_name.trim()));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [initialTeacherName]);
 
   function updateSection(sectionId: string, updater: (section: SectionState) => SectionState) {
     setSections((current) =>
@@ -145,6 +171,9 @@ export default function CreateTaskForm({
           content: item.content,
           rules: '',
           example: '',
+          focusLabel: '',
+          focusTags: [],
+          tagDraft: '',
         }));
       const sourceItems = section.item_type === 'prompt' ? itemsFromPrompts : section.items;
       const sourcePrompts = section.item_type === 'prompt' ? section.prompts : promptsFromItems;
@@ -185,7 +214,7 @@ export default function CreateTaskForm({
   function updatePrompt(
     sectionId: string,
     index: number,
-    field: keyof PromptDraft,
+    field: 'content' | 'rules' | 'example' | 'focusLabel' | 'tagDraft',
     value: string
   ) {
     updateSection(sectionId, (section) => ({
@@ -200,6 +229,36 @@ export default function CreateTaskForm({
     updateSection(sectionId, (section) => ({
       ...section,
       items: [...section.items, emptyItem()],
+    }));
+  }
+
+  function addFocusTag(sectionId: string, index: number) {
+    updateSection(sectionId, (section) => ({
+      ...section,
+      prompts: section.prompts.map((prompt, promptIndex) => {
+        if (promptIndex !== index) return prompt;
+        const tag = prompt.tagDraft.trim();
+        if (!tag) return prompt;
+        const exists = prompt.focusTags.some(
+          (existing) => existing.toLocaleLowerCase() === tag.toLocaleLowerCase()
+        );
+        return {
+          ...prompt,
+          tagDraft: '',
+          focusTags: exists ? prompt.focusTags : [...prompt.focusTags, tag],
+        };
+      }),
+    }));
+  }
+
+  function removeFocusTag(sectionId: string, index: number, tag: string) {
+    updateSection(sectionId, (section) => ({
+      ...section,
+      prompts: section.prompts.map((prompt, promptIndex) =>
+        promptIndex === index
+          ? { ...prompt, focusTags: prompt.focusTags.filter((existing) => existing !== tag) }
+          : prompt
+      ),
     }));
   }
 
@@ -246,6 +305,8 @@ export default function CreateTaskForm({
             content: prompt.content.trim(),
             prompt_rules: prompt.rules.trim() || undefined,
             prompt_example: prompt.example.trim() || undefined,
+            prompt_focus_label: prompt.focusLabel.trim() || undefined,
+            prompt_focus_tags: prompt.focusTags,
           })),
       };
     }
@@ -294,6 +355,7 @@ export default function CreateTaskForm({
           body: JSON.stringify({
             title,
             class_name: className,
+            teacher_name: teacherName.trim(),
             sections: sections.map((section) => sectionPayload(section)),
           }),
         }
@@ -358,6 +420,20 @@ export default function CreateTaskForm({
             placeholder="Grade 7B"
             required
           />
+        </div>
+
+        <div>
+          <ComicText className="text-[var(--comic-dark)] font-bold mb-2">Teacher name</ComicText>
+          <input
+            className="w-full comic-input"
+            value={teacherName}
+            onChange={(event) => setTeacherName(event.target.value)}
+            placeholder="Teacher Robert"
+            required
+          />
+          <ComicText className="mt-2 text-sm text-[var(--comic-dark)]">
+            Shown at the top of the handout and the student page.
+          </ComicText>
         </div>
 
         <div className="space-y-6">
@@ -495,6 +571,60 @@ export default function CreateTaskForm({
                               }
                               placeholder="Last Saturday I visited my grandmother and we cooked dinner together."
                             />
+                          </div>
+                          <div>
+                            <ComicText className="text-[var(--comic-dark)] font-bold mb-1 text-sm">
+                              Language focus
+                            </ComicText>
+                            <ComicText className="text-[var(--comic-dark)] text-sm mb-2">
+                              Set the line students see, then add words as tags.
+                            </ComicText>
+                            <input
+                              className="w-full comic-input mb-2"
+                              value={prompt.focusLabel}
+                              onChange={(event) =>
+                                updatePrompt(section.id, index, 'focusLabel', event.target.value)
+                              }
+                              placeholder="Remember to use:"
+                            />
+                            <div className="flex gap-2">
+                              <input
+                                className="w-full comic-input"
+                                value={prompt.tagDraft}
+                                onChange={(event) =>
+                                  updatePrompt(section.id, index, 'tagDraft', event.target.value)
+                                }
+                                onKeyDown={(event) => {
+                                  if (event.key !== 'Enter') return;
+                                  event.preventDefault();
+                                  addFocusTag(section.id, index);
+                                }}
+                                placeholder="adjectives, nouns, adverbs of frequency"
+                              />
+                              <ComicButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => addFocusTag(section.id, index)}
+                              >
+                                Add
+                              </ComicButton>
+                            </div>
+                            {prompt.focusTags.length > 0 ? (
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {prompt.focusTags.map((tag) => (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => removeFocusTag(section.id, index, tag)}
+                                    className="inline-flex items-center gap-1 rounded-full border-2 border-[var(--comic-black)] bg-white px-3 py-1 text-sm font-bold text-[var(--comic-dark)]"
+                                  >
+                                    {tag}
+                                    <span aria-hidden>×</span>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : null}
                           </div>
                           {section.prompts.length > 1 ? (
                             <ComicButton

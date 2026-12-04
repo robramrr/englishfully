@@ -3,6 +3,7 @@ import { isTeacherAuthenticated } from '@/lib/speak-and-submit/auth';
 import { deleteTask, getTaskById, getTaskItems, updateTask } from '@/lib/speak-and-submit/db';
 import { jsonError } from '@/lib/speak-and-submit/api';
 import { deleteAudioUrls } from '@/lib/speak-and-submit/r2';
+import { saveTeacherName } from '@/lib/speak-and-submit/settings';
 import { normalizedSections, validateTaskPayload } from '@/lib/speak-and-submit/task-payload';
 import type { CreateTaskPayload } from '@/lib/speak-and-submit/types';
 
@@ -44,6 +45,14 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
     if (removedAudioUrls.length > 0) {
       await deleteAudioUrls(removedAudioUrls);
+    }
+
+    if (task.teacher_name) {
+      try {
+        await saveTeacherName(task.teacher_name);
+      } catch (error) {
+        console.error('Save default teacher name error:', error);
+      }
     }
 
     return NextResponse.json({ task, items });

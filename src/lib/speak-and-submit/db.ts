@@ -12,6 +12,7 @@ import type {
 import {
   deriveTaskType,
   getDefaultMaxRecordingSeconds,
+  normalizeFocusTags,
   normalizeStudentNumber,
   normalizeTaskItemInput,
 } from './types';
@@ -37,6 +38,10 @@ export async function ensureSchema(): Promise<void> {
       await sql`
         ALTER TABLE speak_tasks
         ADD COLUMN IF NOT EXISTS max_recording_seconds INTEGER NOT NULL DEFAULT 25
+      `;
+      await sql`
+        ALTER TABLE speak_tasks
+        ADD COLUMN IF NOT EXISTS teacher_name TEXT NOT NULL DEFAULT ''
       `;
       await sql`
         ALTER TABLE speak_tasks
@@ -74,6 +79,14 @@ export async function ensureSchema(): Promise<void> {
         ADD COLUMN IF NOT EXISTS prompt_example TEXT
       `;
       await sql`
+        ALTER TABLE speak_task_items
+        ADD COLUMN IF NOT EXISTS prompt_focus_label TEXT
+      `;
+      await sql`
+        ALTER TABLE speak_task_items
+        ADD COLUMN IF NOT EXISTS prompt_focus_tags TEXT
+      `;
+      await sql`
         CREATE TABLE IF NOT EXISTS speak_submissions (
           id TEXT PRIMARY KEY,
           task_id TEXT NOT NULL REFERENCES speak_tasks(id) ON DELETE CASCADE,
@@ -101,6 +114,7 @@ function rowToTask(row: Record<string, unknown>): SpeakTask {
     task_type: row.task_type as TaskType,
     class_name: String(row.class_name ?? ''),
     max_recording_seconds: (row.max_recording_seconds as number) ?? 25,
+    teacher_name: String(row.teacher_name ?? '').trim(),
     qr_code_url: (row.qr_code_url as string | null) ?? null,
     created_at: new Date(row.created_at as string).toISOString(),
   };
@@ -117,7 +131,14 @@ function rowToItem(row: Record<string, unknown>, fallbackType?: ItemTaskType): S
     max_recording_seconds: (row.max_recording_seconds as number | null) ?? null,
     prompt_rules: (row.prompt_rules as string | null) ?? null,
     prompt_example: (row.prompt_example as string | null) ?? null,
+    prompt_focus_label: (row.prompt_focus_label as string | null) ?? null,
+    prompt_focus_tags: normalizeFocusTags(row.prompt_focus_tags),
   };
+}
+
+function focusTagsForDb(tags: string[] | undefined): string | null {
+  const normalized = normalizeFocusTags(tags);
+  return normalized.length > 0 ? JSON.stringify(normalized) : null;
 }
 
 function rowToSubmission(row: Record<string, unknown>): SpeakSubmission {
@@ -167,9 +188,21 @@ export async function createTask(
   const taskId = nanoid(21);
   const { sections, taskType, maxRecordingSeconds } = prepareSections(payload);
 
+  const teacherName = payload.teacher_name?.trim() ?? '';
+
   await sql`
-    INSERT INTO speak_tasks (id, title, task_type, class_name, max_recording_seconds, qr_code_url)
-    VALUES (${taskId}, ${payload.title.trim()}, ${taskType}, ${payload.class_name.trim()}, ${maxRecordingSeconds}, ${studentUrl})
+    INSERT INTO speak_tasks (
+      id, title, task_type, class_name, max_recording_seconds, teacher_name, qr_code_url
+    )
+    VALUES (
+      ${taskId},
+      ${payload.title.trim()},
+      ${taskType},
+      ${payload.class_name.trim()},
+      ${maxRecordingSeconds},
+      ${teacherName},
+      ${studentUrl}
+    )
   `;
 
   const createdItems: SpeakTaskItem[] = [];
@@ -181,7 +214,7 @@ export async function createTask(
       await sql`
         INSERT INTO speak_task_items (
           id, task_id, order_index, content, item_type, section_index, max_recording_seconds,
-          prompt_rules, prompt_example
+          prompt_rules, prompt_example, prompt_focus_label, prompt_focus_tags
         )
         VALUES (
           ${itemId},
@@ -192,7 +225,9 @@ export async function createTask(
           ${sectionIndex},
           ${section.max_recording_seconds},
           ${item.prompt_rules ?? null},
-          ${item.prompt_example ?? null}
+          ${item.prompt_example ?? null},
+          ${item.prompt_focus_label ?? null},
+          ${focusTagsForDb(item.prompt_focus_tags)}
         )
       `;
       createdItems.push({
@@ -205,6 +240,8 @@ export async function createTask(
         max_recording_seconds: section.max_recording_seconds,
         prompt_rules: item.prompt_rules ?? null,
         prompt_example: item.prompt_example ?? null,
+        prompt_focus_label: item.prompt_focus_label ?? null,
+        prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
       });
       orderIndex += 1;
     }
@@ -246,14 +283,16 @@ export async function updateTask(
             section_index = ${sectionIndex},
             max_recording_seconds = ${section.max_recording_seconds},
             prompt_rules = ${item.prompt_rules ?? null},
-            prompt_example = ${item.prompt_example ?? null}
+            prompt_example = ${item.prompt_example ?? null},
+            prompt_focus_label = ${item.prompt_focus_label ?? null},
+            prompt_focus_tags = ${focusTagsForDb(item.prompt_focus_tags)}
           WHERE id = ${itemId} AND task_id = ${taskId}
         `;
       } else {
         await sql`
           INSERT INTO speak_task_items (
             id, task_id, order_index, content, item_type, section_index, max_recording_seconds,
-            prompt_rules, prompt_example
+            prompt_rules, prompt_example, prompt_focus_label, prompt_focus_tags
           )
           VALUES (
             ${itemId},
@@ -264,7 +303,9 @@ export async function updateTask(
             ${sectionIndex},
             ${section.max_recording_seconds},
             ${item.prompt_rules ?? null},
-            ${item.prompt_example ?? null}
+            ${item.prompt_example ?? null},
+            ${item.prompt_focus_label ?? null},
+            ${focusTagsForDb(item.prompt_focus_tags)}
           )
         `;
       }
@@ -279,6 +320,8 @@ export async function updateTask(
         max_recording_seconds: section.max_recording_seconds,
         prompt_rules: item.prompt_rules ?? null,
         prompt_example: item.prompt_example ?? null,
+        prompt_focus_label: item.prompt_focus_label ?? null,
+        prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
       });
       orderIndex += 1;
     }
@@ -302,6 +345,7 @@ export async function updateTask(
       title = ${payload.title.trim()},
       task_type = ${taskType},
       class_name = ${payload.class_name.trim()},
+      teacher_name = ${payload.teacher_name?.trim() ?? ''},
       max_recording_seconds = ${maxRecordingSeconds}
     WHERE id = ${taskId}
   `;

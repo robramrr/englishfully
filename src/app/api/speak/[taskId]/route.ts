@@ -35,6 +35,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
           title: task.title,
           task_type: task.task_type,
           class_name: task.class_name,
+          teacher_name: task.teacher_name,
           max_recording_seconds: task.max_recording_seconds,
           entry_config: entryConfig,
         },
@@ -47,6 +48,8 @@ export async function GET(_request: Request, { params }: RouteParams) {
           max_recording_seconds: item.max_recording_seconds,
           prompt_rules: item.prompt_rules,
           prompt_example: item.prompt_example,
+          prompt_focus_label: item.prompt_focus_label,
+          prompt_focus_tags: item.prompt_focus_tags,
         })),
       },
       {

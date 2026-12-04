@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMicrophone } from '@fortawesome/free-solid-svg-icons';
 import ComicText from '../../../../../components/ComicText';
 import ComicTitle from '../../../../../components/ComicTitle';
+import PromptFocusLine from '../../../../../components/speak-and-submit/PromptFocusLine';
 import type { SpeakTask, SpeakTaskItem } from '@/lib/speak-and-submit/types';
 import { TASK_TYPE_LABELS, groupTaskItemsBySection } from '@/lib/speak-and-submit/types';
 
@@ -44,7 +45,8 @@ export default function PrintHandout({
           font-size: 15px;
           font-weight: normal;
         }
-        .speak-and-submit-page .print-prompt-example {
+        .speak-and-submit-page .print-prompt-example,
+        .speak-and-submit-page .print-prompt-focus {
           font-size: 15px;
           font-weight: normal;
         }
@@ -244,6 +246,11 @@ export default function PrintHandout({
                                 {item.prompt_example}
                               </p>
                             ) : null}
+                            <PromptFocusLine
+                              label={item.prompt_focus_label}
+                              tags={item.prompt_focus_tags}
+                              className="print-prompt-focus leading-snug"
+                            />
                           </div>
                         ))}
                       </li>

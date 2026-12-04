@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isTeacherAuthenticated } from '@/lib/speak-and-submit/auth';
 import { createTask, listTasks } from '@/lib/speak-and-submit/db';
+import { saveTeacherName } from '@/lib/speak-and-submit/settings';
 import { getRequestOrigin, jsonError } from '@/lib/speak-and-submit/api';
 import { getStudentTaskUrl } from '@/lib/speak-and-submit/qr';
 import { normalizedSections, validateTaskPayload } from '@/lib/speak-and-submit/task-payload';
@@ -38,6 +39,14 @@ export async function POST(request: NextRequest) {
     const actualUrl = getStudentTaskUrl(task.id, origin);
     const { sql } = await import('@vercel/postgres');
     await sql`UPDATE speak_tasks SET qr_code_url = ${actualUrl} WHERE id = ${task.id}`;
+
+    if (task.teacher_name) {
+      try {
+        await saveTeacherName(task.teacher_name);
+      } catch (error) {
+        console.error('Save default teacher name error:', error);
+      }
+    }
 
     return NextResponse.json({
       task: { ...task, qr_code_url: actualUrl },
