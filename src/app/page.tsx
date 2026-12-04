@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faRobot, faSchool } from "@fortawesome/free-solid-svg-icons";
+import { faRobot } from "@fortawesome/free-solid-svg-icons";
 import ComicButton from "../components/ComicButton";
 import ComicCard from "../components/ComicCard";
 import ComicTitle from "../components/ComicTitle";
@@ -16,6 +16,7 @@ import ComicFeatureChecklist, {
 } from "../components/ComicFeatureChecklist";
 import {
   BOI_LOGO_URL,
+  GOVERNMENT_SCHOOL_LOGO_URL,
   HERO_BACKGROUND_URL,
   HERO_CIRCLE_IMAGE_URL,
   HOME_ONLINE_ONE_ON_ONE_COACHING_URL,
@@ -110,7 +111,6 @@ function BoiRecognitionSection() {
   const items = [
     {
       title: t.footer.boiEndorsement.replace(/\.$/, ""),
-      uppercase: false,
       visual: (
         <img
           src={BOI_LOGO_URL}
@@ -118,24 +118,27 @@ function BoiRecognitionSection() {
           width={640}
           height={250}
           decoding="async"
-          className="h-auto w-[11.5rem] object-contain sm:w-[13rem]"
+          className="h-20 w-auto object-contain"
         />
       ),
     },
     {
       title: t.home.thaiPublicSchoolImplementation,
-      uppercase: true,
       visual: (
-        <span className="text-7xl leading-none text-[var(--brand-navy)]">
-          <FontAwesomeIcon icon={faSchool} aria-hidden className="h-[1em] w-[1em]" />
-        </span>
+        <img
+          src={GOVERNMENT_SCHOOL_LOGO_URL}
+          alt=""
+          width={447}
+          height={447}
+          decoding="async"
+          className="h-20 w-20 object-contain"
+        />
       ),
     },
     {
       title: t.home.aiPoweredEducationalTechnology,
-      uppercase: true,
       visual: (
-        <span className="text-7xl leading-none text-[var(--brand-red)]">
+        <span className="flex h-20 items-center justify-center text-6xl leading-none text-[var(--brand-red)]">
           <FontAwesomeIcon icon={faRobot} aria-hidden className="h-[1em] w-[1em]" />
         </span>
       ),
@@ -144,17 +147,13 @@ function BoiRecognitionSection() {
 
   return (
     <section aria-label={t.footer.boiEndorsement} className="border-y-[6px] border-[var(--comic-black)] bg-white">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 sm:grid-cols-3 sm:gap-6 sm:py-10">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 sm:grid-cols-3 sm:items-stretch sm:gap-6 sm:py-10">
         {items.map((item) => (
-          <div key={item.title} className="flex flex-col items-center gap-4 text-center">
-            <p
-              className={`max-w-xs text-sm font-extrabold leading-snug tracking-wide text-[var(--brand-navy)] sm:text-base ${
-                item.uppercase ? "uppercase" : ""
-              }`}
-            >
+          <div key={item.title} className="flex h-full flex-col items-center text-center">
+            <p className="flex w-full max-w-xs items-end justify-center text-sm font-extrabold uppercase leading-snug tracking-wide text-[var(--brand-navy)] sm:min-h-[5.5rem] sm:flex-1 sm:text-base">
               {item.title}
             </p>
-            {item.visual}
+            <div className="mt-4 flex h-20 items-center justify-center">{item.visual}</div>
           </div>
         ))}
       </div>
