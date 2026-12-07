@@ -230,7 +230,7 @@ function HomeSection() {
         className="max-md:items-stretch max-md:justify-start max-md:py-10 max-md:pt-12 max-md:pb-4"
       >
         <div
-          className="absolute inset-0 z-0 comic-bg-accent comic-pattern-zigzag"
+          className="absolute inset-0 z-0 bg-[var(--brand-navy)]"
           aria-hidden
         />
         {slide === 0 ? (
@@ -365,7 +365,7 @@ function HomeSection() {
         className="max-md:items-stretch max-md:justify-start max-md:py-10 max-md:pt-12 max-md:pb-4 md:!items-stretch md:!py-16"
       >
         <div
-          className="absolute inset-0 z-0 comic-bg-accent comic-pattern-zigzag"
+          className="absolute inset-0 z-0 bg-[var(--brand-navy)]"
           aria-hidden
         />
         <HeroBouncyCircles showWarningCircle={false} className="max-md:hidden" />
