@@ -98,6 +98,10 @@ export async function ensureSchema(): Promise<void> {
         ADD COLUMN IF NOT EXISTS prompt_response_mode TEXT
       `;
       await sql`
+        ALTER TABLE speak_task_items
+        ADD COLUMN IF NOT EXISTS prompt_instructions TEXT
+      `;
+      await sql`
         CREATE TABLE IF NOT EXISTS speak_submissions (
           id TEXT PRIMARY KEY,
           task_id TEXT NOT NULL REFERENCES speak_tasks(id) ON DELETE CASCADE,
@@ -143,6 +147,7 @@ function rowToItem(row: Record<string, unknown>, fallbackType?: ItemTaskType): S
     max_recording_seconds: (row.max_recording_seconds as number | null) ?? null,
     prompt_rules: (row.prompt_rules as string | null) ?? null,
     prompt_example: (row.prompt_example as string | null) ?? null,
+    prompt_instructions: (row.prompt_instructions as string | null) ?? null,
     prompt_focus_label: (row.prompt_focus_label as string | null) ?? null,
     prompt_focus_tags: normalizeFocusTags(row.prompt_focus_tags),
     prompt_response_mode:
@@ -193,7 +198,13 @@ function prepareSections(payload: CreateTaskPayload) {
         section.item_type === 'prompt'
           ? normalizePromptResponseMode(section.prompt_response_mode)
           : undefined,
-      items,
+      prompt_instructions:
+        section.item_type === 'prompt' ? section.prompt_instructions?.trim() || undefined : undefined,
+      items: items.map((item) => ({
+        ...item,
+        prompt_instructions:
+          section.item_type === 'prompt' ? section.prompt_instructions?.trim() || undefined : undefined,
+      })),
     };
   });
 
@@ -244,7 +255,7 @@ export async function createTask(
       await sql`
         INSERT INTO speak_task_items (
           id, task_id, order_index, content, item_type, section_index, max_recording_seconds,
-          prompt_rules, prompt_example, prompt_focus_label, prompt_focus_tags, prompt_response_mode
+          prompt_rules, prompt_example, prompt_instructions, prompt_focus_label, prompt_focus_tags, prompt_response_mode
         )
         VALUES (
           ${itemId},
@@ -256,6 +267,7 @@ export async function createTask(
           ${item.max_recording_seconds},
           ${item.prompt_rules ?? null},
           ${item.prompt_example ?? null},
+          ${item.prompt_instructions ?? null},
           ${item.prompt_focus_label ?? null},
           ${focusTagsForDb(item.prompt_focus_tags)},
           ${section.prompt_response_mode ?? null}
@@ -271,6 +283,7 @@ export async function createTask(
         max_recording_seconds: item.max_recording_seconds,
         prompt_rules: item.prompt_rules ?? null,
         prompt_example: item.prompt_example ?? null,
+        prompt_instructions: item.prompt_instructions ?? null,
         prompt_focus_label: item.prompt_focus_label ?? null,
         prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
         prompt_response_mode: section.prompt_response_mode ?? null,
@@ -316,6 +329,7 @@ export async function updateTask(
             max_recording_seconds = ${item.max_recording_seconds},
             prompt_rules = ${item.prompt_rules ?? null},
             prompt_example = ${item.prompt_example ?? null},
+            prompt_instructions = ${item.prompt_instructions ?? null},
             prompt_focus_label = ${item.prompt_focus_label ?? null},
             prompt_focus_tags = ${focusTagsForDb(item.prompt_focus_tags)},
             prompt_response_mode = ${section.prompt_response_mode ?? null}
@@ -325,7 +339,7 @@ export async function updateTask(
         await sql`
           INSERT INTO speak_task_items (
             id, task_id, order_index, content, item_type, section_index, max_recording_seconds,
-            prompt_rules, prompt_example, prompt_focus_label, prompt_focus_tags, prompt_response_mode
+            prompt_rules, prompt_example, prompt_instructions, prompt_focus_label, prompt_focus_tags, prompt_response_mode
           )
           VALUES (
             ${itemId},
@@ -337,6 +351,7 @@ export async function updateTask(
             ${item.max_recording_seconds},
             ${item.prompt_rules ?? null},
             ${item.prompt_example ?? null},
+            ${item.prompt_instructions ?? null},
             ${item.prompt_focus_label ?? null},
             ${focusTagsForDb(item.prompt_focus_tags)},
             ${section.prompt_response_mode ?? null}
@@ -354,6 +369,7 @@ export async function updateTask(
         max_recording_seconds: item.max_recording_seconds,
         prompt_rules: item.prompt_rules ?? null,
         prompt_example: item.prompt_example ?? null,
+        prompt_instructions: item.prompt_instructions ?? null,
         prompt_focus_label: item.prompt_focus_label ?? null,
         prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
         prompt_response_mode: section.prompt_response_mode ?? null,

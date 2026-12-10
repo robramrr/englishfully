@@ -234,6 +234,12 @@ export default function PrintHandout({
                       </li>
                     ) : section.itemType === 'prompt' ? (
                       <li className="print-prompt-section space-y-2">
+                        {section.items.find((item) => item.prompt_instructions?.trim())?.prompt_instructions ? (
+                          <p className="print-prompt-rules leading-snug">
+                            <span className="text-[var(--comic-secondary)] font-bold">Instructions: </span>
+                            {section.items.find((item) => item.prompt_instructions?.trim())?.prompt_instructions}
+                          </p>
+                        ) : null}
                         {section.items.map((item, index) => {
                           const choosesOne = sectionChoosesOnePrompt(section.items);
                           return (

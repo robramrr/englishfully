@@ -1054,6 +1054,13 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
               </ComicButton>
             ) : null}
 
+            {currentItemType === 'prompt' && currentItem?.prompt_instructions?.trim() ? (
+              <p className="student-prompt-rules mb-4 text-[var(--comic-dark)]">
+                <span className="font-bold text-[var(--comic-secondary)]">{copy.instructions} </span>
+                {shown(currentItem.prompt_instructions)}
+              </p>
+            ) : null}
+
             <div className="mb-6">
               {currentItemType === 'prompt' ? (
                 <PromptOptionDisplay
@@ -1170,6 +1177,12 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
             <p className="student-choose-prompt text-[var(--comic-secondary)] text-center mb-4 mt-2">
               {copy.chooseOnePrompt}
             </p>
+            {choosePromptOptions[0]?.prompt_instructions?.trim() ? (
+              <p className="student-prompt-rules mb-4 text-[var(--comic-dark)]">
+                <span className="font-bold text-[var(--comic-secondary)]">{copy.instructions} </span>
+                {shown(choosePromptOptions[0].prompt_instructions)}
+              </p>
+            ) : null}
             <div className="space-y-3">
               {choosePromptOptions.map((option, index) => (
                 <div

@@ -17,6 +17,7 @@ export interface SpeakStudentCopy {
   item: (current: number, total: number) => string;
   goBack: string;
   rules: string;
+  instructions: string;
   example: string;
   rememberToUse: string;
   micDenied: string;
@@ -75,6 +76,7 @@ const en: SpeakStudentCopy = {
   item: (current, total) => `Item ${current} of ${total}`,
   goBack: '← Go back',
   rules: 'Rules:',
+  instructions: 'Instructions:',
   example: 'Example:',
   rememberToUse: 'Remember to use',
   micDenied: 'Microphone access was denied. Please allow the mic in your browser settings and refresh.',
@@ -134,6 +136,7 @@ const th: SpeakStudentCopy = {
   item: (current, total) => `ข้อที่ ${current} จาก ${total}`,
   goBack: '← กลับ',
   rules: 'กฎ:',
+  instructions: 'คำแนะนำ:',
   example: 'ตัวอย่าง:',
   rememberToUse: 'อย่าลืมใช้',
   micDenied: 'เบราว์เซอร์ปิดไมโครโฟน กรุณาอนุญาตการใช้ไมค์แล้วรีเฟรชหน้านี้',

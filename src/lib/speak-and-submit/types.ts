@@ -72,6 +72,7 @@ export interface TaskItemInput {
   content: string;
   prompt_rules?: string;
   prompt_example?: string;
+  prompt_instructions?: string;
   prompt_focus_label?: string;
   prompt_focus_tags?: string[];
   /** Open prompts store a limit on each question. Other types use the section limit. */
@@ -149,6 +150,7 @@ export interface TaskSectionInput {
   item_type: ItemTaskType;
   max_recording_seconds: number;
   prompt_response_mode?: PromptResponseMode;
+  prompt_instructions?: string;
   items: TaskItemInput[];
 }
 
@@ -164,6 +166,7 @@ export function normalizeTaskItemInput(
     content: String(item.content ?? '').trim(),
     prompt_rules: item.prompt_rules?.trim() || undefined,
     prompt_example: item.prompt_example?.trim() || undefined,
+    prompt_instructions: item.prompt_instructions?.trim() || undefined,
     prompt_focus_label: item.prompt_focus_label?.trim() || undefined,
     prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
     ...(Number.isFinite(item.max_recording_seconds)
@@ -367,6 +370,7 @@ export interface SpeakTaskItem {
   max_recording_seconds: number | null;
   prompt_rules: string | null;
   prompt_example: string | null;
+  prompt_instructions: string | null;
   prompt_focus_label: string | null;
   prompt_focus_tags: string[];
   prompt_response_mode: PromptResponseMode | null;
@@ -420,6 +424,7 @@ export interface PublicTask {
     max_recording_seconds: number | null;
     prompt_rules: string | null;
     prompt_example: string | null;
+    prompt_instructions: string | null;
     prompt_focus_label: string | null;
     prompt_focus_tags: string[];
     prompt_response_mode: PromptResponseMode | null;

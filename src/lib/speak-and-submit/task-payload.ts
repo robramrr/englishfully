@@ -28,11 +28,16 @@ export function normalizeSection(section: TaskSectionInput): TaskSectionInput | 
       ...item,
       max_recording_seconds: clampRecordingSeconds(item.max_recording_seconds, sectionFallback),
     }));
+    const instructions = section.prompt_instructions?.trim() || undefined;
     return {
       item_type: itemType,
       max_recording_seconds: Math.max(...withLimits.map((item) => item.max_recording_seconds)),
       prompt_response_mode: normalizePromptResponseMode(section.prompt_response_mode),
-      items: withLimits,
+      ...(instructions ? { prompt_instructions: instructions } : {}),
+      items: withLimits.map((item) => ({
+        ...item,
+        prompt_instructions: instructions,
+      })),
     };
   }
 

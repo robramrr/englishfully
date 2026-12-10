@@ -186,6 +186,12 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                           ) : null}
                           {section.itemType === 'prompt' ? (
                             <ol className="space-y-3">
+                              {section.items.find((item) => item.prompt_instructions?.trim()) ? (
+                                <ComicText className="text-sm">
+                                  <span className="text-[var(--comic-secondary)]">Instructions: </span>
+                                  {section.items.find((item) => item.prompt_instructions?.trim())?.prompt_instructions}
+                                </ComicText>
+                              ) : null}
                               {section.items.length > 1 ? (
                                 <ComicText className="text-[var(--comic-secondary)] font-bold text-sm">
                                   {sectionChoosesOnePrompt(section.items)

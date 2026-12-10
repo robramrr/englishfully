@@ -65,6 +65,7 @@ interface SectionState {
   item_type: ItemTaskType;
   max_recording_seconds: number;
   prompt_response_mode: PromptResponseMode;
+  instructions: string;
   items: ItemDraft[];
   prompts: PromptDraft[];
 }
@@ -137,6 +138,7 @@ function createSection(itemType: ItemTaskType = 'single_sentence'): SectionState
     item_type: itemType,
     max_recording_seconds: getDefaultMaxRecordingSeconds(itemType),
     prompt_response_mode: 'all_required',
+    instructions: '',
     items: [emptyItem()],
     prompts: [emptyPrompt()],
   };
@@ -157,6 +159,7 @@ function sectionsFromItems(items: SpeakTaskItem[]): SectionState[] {
         item_type: group.itemType,
         max_recording_seconds: maxRecordingSeconds,
         prompt_response_mode: normalizePromptResponseMode(group.items[0]?.prompt_response_mode),
+        instructions: group.items.find((item) => item.prompt_instructions?.trim())?.prompt_instructions ?? '',
         items: [emptyItem()],
         prompts: group.items.map((item) => ({
           id: item.id,
@@ -179,6 +182,7 @@ function sectionsFromItems(items: SpeakTaskItem[]): SectionState[] {
       item_type: group.itemType,
       max_recording_seconds: maxRecordingSeconds,
       prompt_response_mode: 'all_required',
+      instructions: '',
       items: group.items.map((item) => ({ id: item.id, content: item.content })),
       prompts: [emptyPrompt()],
     };
@@ -391,6 +395,7 @@ export default function CreateTaskForm({
         item_type: section.item_type,
         max_recording_seconds: limits.length > 0 ? Math.max(...limits) : section.max_recording_seconds,
         prompt_response_mode: section.prompt_response_mode,
+        prompt_instructions: section.instructions.trim() || undefined,
         items: prompts.map((prompt, index) => ({
           id: prompt.id,
           content: prompt.content.trim(),
@@ -674,6 +679,25 @@ export default function CreateTaskForm({
                             Students pick one option. The handout labels Option 1, Option 2…
                           </span>
                         </button>
+                      </div>
+                      <div>
+                        <div className="mb-1 flex items-center gap-2">
+                          <ComicText className="text-[var(--comic-dark)] font-bold text-sm">
+                            Instructions
+                          </ComicText>
+                          <EditorInfo text="Shown to students with these prompts." />
+                        </div>
+                        <textarea
+                          className="w-full comic-textarea min-h-20"
+                          value={section.instructions}
+                          onChange={(event) =>
+                            updateSection(section.id, (current) => ({
+                              ...current,
+                              instructions: event.target.value,
+                            }))
+                          }
+                          placeholder="Answer in full sentences. Use the past tense."
+                        />
                       </div>
                       <ComicText className="text-[var(--comic-dark)] font-bold">
                         Speaking prompts

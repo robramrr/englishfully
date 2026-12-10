@@ -5,6 +5,7 @@ import type { SubmitPayload } from '@/lib/speak-and-submit/types';
 import {
   getExpectedSubmissionItems,
   groupTaskItemsBySection,
+  sectionChoosesOnePrompt,
   taskAllowsClass,
 } from '@/lib/speak-and-submit/types';
 
@@ -56,13 +57,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
 
     for (const group of groupTaskItemsBySection(items)) {
-      if (group.itemType === 'prompt' && group.items.length > 1) {
-        const submittedCount = group.items.filter((item) =>
-          recordingItemIds.includes(item.id)
-        ).length;
-        if (submittedCount !== 1) {
-          return jsonError('Please choose and record exactly one prompt', 400);
-        }
+      if (group.itemType !== 'prompt' || !sectionChoosesOnePrompt(group.items)) continue;
+      const submittedCount = group.items.filter((item) =>
+        recordingItemIds.includes(item.id)
+      ).length;
+      if (submittedCount !== 1) {
+        return jsonError('Please choose and record exactly one prompt', 400);
       }
     }
 

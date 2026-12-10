@@ -52,6 +52,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
           max_recording_seconds: item.max_recording_seconds,
           prompt_rules: item.prompt_rules,
           prompt_example: item.prompt_example,
+          prompt_instructions: item.prompt_instructions,
           prompt_focus_label: item.prompt_focus_label,
           prompt_focus_tags: item.prompt_focus_tags,
           prompt_response_mode: item.prompt_response_mode,

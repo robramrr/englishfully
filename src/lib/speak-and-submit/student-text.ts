@@ -6,6 +6,7 @@ export interface TranslatableTaskText {
     content: string;
     prompt_rules?: string | null;
     prompt_example?: string | null;
+    prompt_instructions?: string | null;
     prompt_focus_label?: string | null;
     prompt_focus_tags?: string[] | null;
   }>;
@@ -29,6 +30,7 @@ export function collectTranslatableTexts(task: TranslatableTaskText): string[] {
     add(item.content);
     add(item.prompt_rules);
     add(item.prompt_example);
+    add(item.prompt_instructions);
     if (!isDefaultFocusLabel(item.prompt_focus_label)) add(item.prompt_focus_label);
     for (const tag of item.prompt_focus_tags ?? []) add(tag);
   }
