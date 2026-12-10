@@ -24,9 +24,12 @@ import type {
 import {
   getDefaultMaxRecordingSeconds,
   groupTaskItemsBySection,
+  normalizeFocusTags,
   normalizePromptResponseMode,
   sortSpeakClassOptions,
 } from '@/lib/speak-and-submit/types';
+
+const RECORDING_LIMITS = [20, 30, 45, 60, 90, 120];
 
 const TASK_TYPE_OPTIONS: Array<{
   value: ItemTaskType;
@@ -263,15 +266,12 @@ export default function CreateTaskForm({
       ...section,
       prompts: section.prompts.map((prompt, promptIndex) => {
         if (promptIndex !== index) return prompt;
-        const tag = prompt.tagDraft.trim();
-        if (!tag) return prompt;
-        const exists = prompt.focusTags.some(
-          (existing) => existing.toLocaleLowerCase() === tag.toLocaleLowerCase()
-        );
+        const incoming = normalizeFocusTags(prompt.tagDraft);
+        if (incoming.length === 0) return prompt;
         return {
           ...prompt,
           tagDraft: '',
-          focusTags: exists ? prompt.focusTags : [...prompt.focusTags, tag],
+          focusTags: normalizeFocusTags([...prompt.focusTags, ...incoming]),
         };
       }),
     }));
@@ -333,7 +333,7 @@ export default function CreateTaskForm({
             prompt_rules: prompt.rules.trim() || undefined,
             prompt_example: prompt.example.trim() || undefined,
             prompt_focus_label: prompt.focusLabel.trim() || undefined,
-            prompt_focus_tags: prompt.focusTags,
+            prompt_focus_tags: normalizeFocusTags([...prompt.focusTags, prompt.tagDraft]),
           })),
       };
     }
@@ -554,8 +554,32 @@ export default function CreateTaskForm({
 
                 <div>
                   <ComicText className="text-[var(--comic-dark)] font-bold mb-2">
-                    Max recording time (seconds)
+                    Recording limit (seconds)
                   </ComicText>
+                  <ComicText className="text-[var(--comic-dark)] text-sm mb-2">
+                    The student recording stops at this time. Open prompts start at 60 seconds until you change it.
+                  </ComicText>
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    {RECORDING_LIMITS.map((seconds) => (
+                      <button
+                        key={seconds}
+                        type="button"
+                        onClick={() =>
+                          updateSection(section.id, (current) => ({
+                            ...current,
+                            max_recording_seconds: seconds,
+                          }))
+                        }
+                        className={`rounded-full border-2 border-[var(--comic-black)] px-3 py-1 text-sm font-bold ${
+                          section.max_recording_seconds === seconds
+                            ? 'comic-bg-secondary text-white'
+                            : 'bg-white text-[var(--comic-dark)]'
+                        }`}
+                      >
+                        {seconds}s
+                      </button>
+                    ))}
+                  </div>
                   <input
                     type="number"
                     min={5}

@@ -96,20 +96,25 @@ export function normalizeFocusTags(value: unknown): string[] {
   const seen = new Set<string>();
   const tags: string[] = [];
   for (const entry of raw) {
-    const tag = entry.trim();
-    if (!tag) continue;
-    const key = tag.toLocaleLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    tags.push(tag);
+    for (const part of entry.split(/[,;]+/)) {
+      const tag = part.trim();
+      if (!tag) continue;
+      const key = tag.toLocaleLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      tags.push(tag);
+    }
   }
   return tags;
 }
 
-export function formatFocusLabel(label: string | null | undefined): string {
+export function formatFocusLabel(
+  label: string | null | undefined,
+  emptyLabel = 'Remember to use'
+): string {
   const trimmed = (label ?? '').trim();
-  const text = trimmed || 'Remember to use';
-  return /[:.!?]$/.test(text) ? text : `${text}:`;
+  const text = trimmed || emptyLabel;
+  return /[:.!?？。]$/.test(text) ? text : `${text}:`;
 }
 
 export function normalizePromptResponseMode(value: unknown): PromptResponseMode {
