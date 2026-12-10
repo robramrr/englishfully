@@ -7,11 +7,11 @@ export const LOGO_URL =
 
 /** Thailand Board of Investment wordmark. */
 export const BOI_LOGO_URL =
-  "https://res.cloudinary.com/ktg8khoq/image/upload/v1796384100/boi-logo_ohyfxe.jpg";
+  "https://res.cloudinary.com/ktg8khoq/image/upload/v1796924149/thailand-boi-logo_upqjiw.png";
 
 /** Thai government school emblem used in the homepage credential row. */
 export const GOVERNMENT_SCHOOL_LOGO_URL =
-  "https://res.cloudinary.com/ktg8khoq/image/upload/v1796387562/government-school_mqao7f.jpg";
+  "https://res.cloudinary.com/ktg8khoq/image/upload/v1796924149/spk-government-school_l1x2o8.png";
 
 /** Homepage hero slide 1 background (CSS url) — not passed through next/image. */
 export const HERO_BACKGROUND_URL =
