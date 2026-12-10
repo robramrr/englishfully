@@ -152,7 +152,6 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
   const [step, setStep] = useState<Step>('loading');
   const [task, setTask] = useState<PublicTask | null>(null);
   const [error, setError] = useState('');
-  const [nickname, setNickname] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [studentName, setStudentName] = useState('');
@@ -337,11 +336,6 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
   }
 
   async function handleContinueIdentity() {
-    const resolvedName =
-      entryConfig.name_mode === 'first_last'
-        ? `${firstName.trim()} ${lastName.trim()}`.trim()
-        : nickname.trim();
-
     const resolvedClass = usesClassDropdown
       ? selectedClass?.label ?? ''
       : manualClassNumber.trim();
@@ -351,9 +345,6 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
         setError('Please enter your first and last name.');
         return;
       }
-    } else if (!nickname.trim()) {
-      setError('Please enter your nickname.');
-      return;
     }
 
     if (!studentNumber) {
@@ -372,6 +363,10 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
     }
 
     const formattedNumber = formatStudentNumber(studentNumber, studentLetter);
+    const resolvedName =
+      entryConfig.name_mode === 'first_last'
+        ? `${firstName.trim()} ${lastName.trim()}`.trim()
+        : formattedNumber;
 
     setCheckingIdentity(true);
     setError('');
@@ -754,11 +749,11 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
               Speak &amp; Submit
             </span>
           </ComicTitle>
-          <ComicText className="text-[var(--comic-dark)] font-bold">{task.title}</ComicText>
-          {task.teacher_name ? (
-            <ComicText className="text-[var(--comic-dark)] font-bold">{task.teacher_name}</ComicText>
-          ) : null}
-          <ComicText className="text-[var(--comic-dark)]">Class {task.class_name}</ComicText>
+          <p className="text-center text-[13px] font-bold leading-snug text-[var(--comic-dark)] sm:text-base">
+            {task.title}
+            {task.teacher_name ? ` · ${task.teacher_name}` : ''}
+            {` · Class ${task.class_name}`}
+          </p>
         </div>
 
         {step === 'identity' ? (
@@ -792,16 +787,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                     required
                   />
                 </>
-              ) : (
-                <input
-                  className="w-full comic-input text-lg py-4"
-                  placeholder="Nickname"
-                  value={nickname}
-                  onChange={(event) => setNickname(event.target.value)}
-                  autoComplete="nickname"
-                  required
-                />
-              )}
+              ) : null}
 
               {usesClassDropdown ? (
                 <select
