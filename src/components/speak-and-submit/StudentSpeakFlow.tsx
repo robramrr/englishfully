@@ -875,8 +875,8 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           line-height: 1.35;
         }
         .speak-page .speak-item-count {
-          margin-bottom: 0.35rem;
-          text-align: right;
+          margin-top: 0.4rem;
+          text-align: center;
           font-size: 12px;
           font-weight: 400;
           line-height: 1.2;
@@ -893,8 +893,14 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           line-height: 1.25;
           font-size: clamp(0.68rem, 2.6vw, 1rem);
         }
+        .speak-page .speak-lang-row {
+          display: flex;
+          justify-content: flex-end;
+          margin-top: 0.35rem;
+        }
       `}</style>
-      <div className="max-w-xl mx-auto space-y-6">
+      <div className="max-w-xl mx-auto">
+        <div className="space-y-6">
         <div className="text-center">
           <h2
             className={`comic-title speak-tool-title mb-2 text-[var(--comic-secondary)] ${
@@ -1033,11 +1039,6 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                 ) : null}
               </>
             ) : null}
-            {totalItems > 1 ? (
-              <p className="speak-item-count">
-                {currentIndex + 1}/{totalItems}
-              </p>
-            ) : null}
 
             {canChangePromptChoice ? (
               <ComicButton
@@ -1102,9 +1103,16 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                   <p className="speak-meta-line text-center text-[var(--comic-secondary)]">
                     {copy.maxRecording(maxRecordingSeconds)}
                   </p>
-                  <ComicButton variant="danger" size="lg" className="w-full" onClick={startRecording}>
-                    {copy.startRecording}
-                  </ComicButton>
+                  <div>
+                    <ComicButton variant="danger" size="lg" className="w-full" onClick={startRecording}>
+                      {copy.startRecording}
+                    </ComicButton>
+                    {totalItems > 1 ? (
+                      <p className="speak-item-count">
+                        {currentIndex + 1}/{totalItems}
+                      </p>
+                    ) : null}
+                  </div>
                 </>
               ) : null}
 
@@ -1212,8 +1220,9 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
         {error ? (
           <ComicText className="text-[var(--comic-danger)] font-bold text-center">{error}</ComicText>
         ) : null}
+        </div>
 
-        <div className="!mt-3 flex justify-end">
+        <div className="speak-lang-row">
           <SpeakLanguageSwitch
             language={language}
             onChange={changeLanguage}
