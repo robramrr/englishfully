@@ -874,14 +874,16 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           font-weight: bold;
           line-height: 1.35;
         }
-        .speak-page .speak-item-count {
-          margin-top: 0.4rem;
-          text-align: center;
-          font-size: 12px;
-          font-weight: 400;
-          line-height: 1.2;
+        .speak-page .speak-record-meta {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          gap: 0.85rem;
+          margin-top: 0.45rem;
+          font-size: 15px;
+          font-weight: 600;
+          line-height: 1.25;
           color: var(--comic-dark);
-          opacity: 0.45;
         }
         .speak-page .speak-meta-line {
           font-size: 15px;
@@ -1099,21 +1101,19 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
 
             <div className="flex flex-col gap-4">
               {!isRecording && !recordings[currentIndex]?.audioUrl ? (
-                <>
-                  <p className="speak-meta-line text-center text-[var(--comic-secondary)]">
-                    {copy.maxRecording(maxRecordingSeconds)}
-                  </p>
-                  <div>
-                    <ComicButton variant="danger" size="lg" className="w-full" onClick={startRecording}>
-                      {copy.startRecording}
-                    </ComicButton>
+                <div>
+                  <ComicButton variant="danger" size="lg" className="w-full" onClick={startRecording}>
+                    {copy.startRecording}
+                  </ComicButton>
+                  <p className="speak-record-meta">
+                    <span>{copy.maxRecording(maxRecordingSeconds)}</span>
                     {totalItems > 1 ? (
-                      <p className="speak-item-count">
+                      <span>
                         {currentIndex + 1}/{totalItems}
-                      </p>
+                      </span>
                     ) : null}
-                  </div>
-                </>
+                  </p>
+                </div>
               ) : null}
 
               {isRecording ? (
