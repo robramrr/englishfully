@@ -1213,7 +1213,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           <ComicText className="text-[var(--comic-danger)] font-bold text-center">{error}</ComicText>
         ) : null}
 
-        <div className="flex justify-end">
+        <div className="!mt-3 flex justify-end">
           <SpeakLanguageSwitch
             language={language}
             onChange={changeLanguage}
