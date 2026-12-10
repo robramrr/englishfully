@@ -248,6 +248,55 @@ export interface SpeakEntryConfig {
   classes: SpeakClassOption[];
 }
 
+/** null means the task has not been limited, so every saved class is offered. */
+export function normalizeAssignedClassList(value: unknown): string[] | null {
+  if (value == null || value === '') return null;
+  let raw: unknown = value;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    try {
+      raw = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(raw)) return null;
+
+  const labels: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const label = String(item ?? '').trim();
+    const key = label.toLowerCase();
+    if (!label || seen.has(key)) continue;
+    seen.add(key);
+    labels.push(label);
+  }
+  return labels;
+}
+
+export function taskAllowsClass(
+  assignedClasses: string[] | null | undefined,
+  classNumber: string
+): boolean {
+  if (assignedClasses == null) return true;
+  const wanted = classNumber.trim().toLowerCase();
+  if (!wanted) return false;
+  return assignedClasses.some((label) => label.trim().toLowerCase() === wanted);
+}
+
+export function scopeEntryConfigToClasses(
+  entryConfig: SpeakEntryConfig,
+  assignedClasses: string[] | null | undefined
+): SpeakEntryConfig {
+  if (assignedClasses == null) return entryConfig;
+  const wanted = new Set(assignedClasses.map((label) => label.trim().toLowerCase()));
+  return {
+    ...entryConfig,
+    classes: entryConfig.classes.filter((item) => wanted.has(item.label.trim().toLowerCase())),
+  };
+}
+
 export interface SaveEntryConfigPayload {
   name_mode: NameMode;
   student_letter_enabled: boolean;
@@ -276,6 +325,8 @@ export interface SpeakTask {
   class_name: string;
   max_recording_seconds: number;
   teacher_name: string;
+  /** null until a teacher saves a selection. Then only these class labels are offered. */
+  assigned_classes: string[] | null;
   qr_code_url: string | null;
   created_at: string;
 }
@@ -353,6 +404,8 @@ export interface CreateTaskPayload {
   title: string;
   class_name: string;
   teacher_name?: string;
+  /** Omit to leave the saved selection unchanged. null keeps every class. */
+  assigned_classes?: string[] | null;
   sections: TaskSectionInput[];
 }
 

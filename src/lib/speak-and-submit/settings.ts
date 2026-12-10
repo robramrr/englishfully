@@ -114,6 +114,23 @@ export async function getEntryConfig(
   };
 }
 
+export async function assignedClassSelectionError(
+  assigned: string[] | null | undefined,
+  teacherId: string = DEFAULT_TEACHER_ID
+): Promise<string | null> {
+  if (assigned == null) return null;
+  const config = await getEntryConfig(teacherId);
+  if (config.classes.length === 0) return null;
+
+  const allowed = new Set(config.classes.map((item) => item.label.trim().toLowerCase()));
+  const picked = assigned.map((label) => label.trim()).filter(Boolean);
+  if (picked.length === 0) return 'Select at least one class';
+  if (picked.some((label) => !allowed.has(label.toLowerCase()))) {
+    return 'One or more selected classes are not in your class list';
+  }
+  return null;
+}
+
 export async function saveEntryConfig(
   payload: SaveEntryConfigPayload,
   teacherId: string = DEFAULT_TEACHER_ID

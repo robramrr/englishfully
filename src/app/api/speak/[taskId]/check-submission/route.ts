@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { submissionExists, taskExists } from '@/lib/speak-and-submit/db';
+import { getTaskById, submissionExists } from '@/lib/speak-and-submit/db';
 import { jsonError } from '@/lib/speak-and-submit/api';
-import { normalizeStudentNumber } from '@/lib/speak-and-submit/types';
+import { normalizeStudentNumber, taskAllowsClass } from '@/lib/speak-and-submit/types';
 
 interface RouteParams {
   params: { taskId: string };
@@ -9,8 +9,8 @@ interface RouteParams {
 
 export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
-    const exists = await taskExists(params.taskId);
-    if (!exists) return jsonError('Task not found', 404);
+    const task = await getTaskById(params.taskId);
+    if (!task) return jsonError('Task not found', 404);
 
     const body = await request.json();
     const studentNumber = normalizeStudentNumber(String(body.student_number ?? ''));
@@ -18,6 +18,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     if (!studentNumber || !classNumber) {
       return jsonError('Student number and class are required', 400);
+    }
+
+    if (!taskAllowsClass(task.assigned_classes, classNumber)) {
+      return jsonError('This class is not assigned to this task', 400);
     }
 
     const alreadySubmitted = await submissionExists(params.taskId, studentNumber, classNumber);

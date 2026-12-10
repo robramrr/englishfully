@@ -58,7 +58,13 @@ export default function ClassCheckboxDropdown({
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className="text-gray-500">Select class</span>
+        <span className={`truncate ${selected.length === 0 ? 'text-gray-500' : 'text-[var(--comic-dark)]'}`}>
+          {selected.length === 0
+            ? 'Select classes'
+            : classes.length > 0 && selected.length === classes.length
+              ? 'All classes'
+              : selected.join(', ')}
+        </span>
         <span aria-hidden className="text-[var(--comic-secondary)]">
           ▾
         </span>

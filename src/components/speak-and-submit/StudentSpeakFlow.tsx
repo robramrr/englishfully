@@ -743,13 +743,15 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
       `}</style>
       <div className="max-w-xl mx-auto space-y-6">
         <div className="text-center">
-          <ComicTitle level={2} className="text-[var(--comic-secondary)] mb-2">
-            <span className="inline-flex items-center justify-center gap-2">
-              <FontAwesomeIcon icon={faMicrophone} aria-hidden className="h-[0.85em] w-[0.85em]" />
-              Speak &amp; Submit
-            </span>
-          </ComicTitle>
-          <p className="text-center text-[13px] font-bold leading-snug text-[var(--comic-dark)] sm:text-base">
+          <h2 className="comic-title speak-tool-title mb-2 text-[var(--comic-secondary)]">
+            <FontAwesomeIcon
+              icon={faMicrophone}
+              aria-hidden
+              className="h-[0.85em] w-[0.85em] shrink-0"
+            />
+            <span>Speak &amp; Submit</span>
+          </h2>
+          <p className="text-center text-[13px] font-normal leading-snug text-[var(--comic-dark)] sm:text-base">
             {task.title}
             {task.teacher_name ? ` · ${task.teacher_name}` : ''}
             {` · Class ${task.class_name}`}
@@ -764,9 +766,6 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                 Who are you?
               </span>
             </ComicTitle>
-            <ComicText className="text-[var(--comic-dark)] font-bold mb-4 text-sm">
-              Recordings used for class feedback
-            </ComicText>
             <div className="space-y-4">
               {entryConfig.name_mode === 'first_last' ? (
                 <>
@@ -855,6 +854,9 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                 {checkingIdentity ? 'Checking…' : 'Continue'}
               </ComicButton>
             </div>
+            <p className="mt-4 text-center text-xs font-normal leading-snug text-[var(--comic-dark)] opacity-60">
+              Recordings used for class feedback
+            </p>
           </ComicCard>
         ) : null}
 

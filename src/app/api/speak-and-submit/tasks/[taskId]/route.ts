@@ -3,7 +3,7 @@ import { isTeacherAuthenticated } from '@/lib/speak-and-submit/auth';
 import { deleteTask, getTaskById, getTaskItems, updateTask } from '@/lib/speak-and-submit/db';
 import { jsonError } from '@/lib/speak-and-submit/api';
 import { deleteAudioUrls } from '@/lib/speak-and-submit/r2';
-import { saveTeacherName } from '@/lib/speak-and-submit/settings';
+import { assignedClassSelectionError, saveTeacherName } from '@/lib/speak-and-submit/settings';
 import { normalizedSections, validateTaskPayload } from '@/lib/speak-and-submit/task-payload';
 import type { CreateTaskPayload } from '@/lib/speak-and-submit/types';
 
@@ -37,6 +37,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const body = (await request.json()) as CreateTaskPayload;
     const validationError = validateTaskPayload(body);
     if (validationError) return jsonError(validationError, 400);
+    const classError = await assignedClassSelectionError(body.assigned_classes);
+    if (classError) return jsonError(classError, 400);
 
     const { task, items, removedAudioUrls } = await updateTask(params.taskId, {
       ...body,

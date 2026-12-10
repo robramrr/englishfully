@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import {
@@ -13,9 +13,11 @@ import ComicButton from '../ComicButton';
 import ComicCard from '../ComicCard';
 import ComicText from '../ComicText';
 import ComicTitle from '../ComicTitle';
+import ClassCheckboxDropdown from '../projects/ClassCheckboxDropdown';
 import type {
   ItemTaskType,
   PromptResponseMode,
+  SpeakClassOption,
   SpeakTask,
   SpeakTaskItem,
 } from '@/lib/speak-and-submit/types';
@@ -23,6 +25,7 @@ import {
   getDefaultMaxRecordingSeconds,
   groupTaskItemsBySection,
   normalizePromptResponseMode,
+  sortSpeakClassOptions,
 } from '@/lib/speak-and-submit/types';
 
 const TASK_TYPE_OPTIONS: Array<{
@@ -125,6 +128,7 @@ interface CreateTaskFormProps {
   initialClassName?: string;
   initialItems?: SpeakTaskItem[];
   initialTeacherName?: string;
+  initialAssignedClasses?: string[] | null;
   onSaved?: (task: SpeakTask, items: SpeakTaskItem[]) => void;
   onCancel?: () => void;
 }
@@ -136,6 +140,7 @@ export default function CreateTaskForm({
   initialClassName = '',
   initialItems,
   initialTeacherName = '',
+  initialAssignedClasses = null,
   onSaved,
   onCancel,
 }: CreateTaskFormProps) {
@@ -143,6 +148,9 @@ export default function CreateTaskForm({
   const [title, setTitle] = useState(initialTitle);
   const [className, setClassName] = useState(initialClassName);
   const [teacherName, setTeacherName] = useState(initialTeacherName);
+  const [classOptions, setClassOptions] = useState<SpeakClassOption[]>([]);
+  const [assignedClasses, setAssignedClasses] = useState<string[]>(initialAssignedClasses ?? []);
+  const legacyAllClasses = useRef(initialAssignedClasses == null);
   const [sections, setSections] = useState<SectionState[]>(() =>
     initialItems ? sectionsFromItems(initialItems) : [createSection()]
   );
@@ -150,13 +158,17 @@ export default function CreateTaskForm({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (initialTeacherName.trim()) return;
     let cancelled = false;
-    fetch('/api/speak-and-submit/settings')
+    fetch('/api/speak-and-submit/settings', { cache: 'no-store' })
       .then((response) => response.json())
       .then((data) => {
         if (cancelled) return;
-        if (typeof data.teacher_name === 'string' && data.teacher_name.trim()) {
+        const options = sortSpeakClassOptions((data.config?.classes || []) as SpeakClassOption[]);
+        setClassOptions(options);
+        if (legacyAllClasses.current && isEditing) {
+          setAssignedClasses(options.map((item) => item.label));
+        }
+        if (!initialTeacherName.trim() && typeof data.teacher_name === 'string' && data.teacher_name.trim()) {
           setTeacherName((current) => (current.trim() ? current : data.teacher_name.trim()));
         }
       })
@@ -164,7 +176,7 @@ export default function CreateTaskForm({
     return () => {
       cancelled = true;
     };
-  }, [initialTeacherName]);
+  }, [initialTeacherName, isEditing]);
 
   function updateSection(sectionId: string, updater: (section: SectionState) => SectionState) {
     setSections((current) =>
@@ -358,8 +370,19 @@ export default function CreateTaskForm({
       }
     }
 
+    if (classOptions.length > 0 && assignedClasses.length === 0) {
+      setError('Select at least one class.');
+      return;
+    }
+
     setLoading(true);
     setError('');
+
+    const assignedInListOrder = classOptions
+      .map((item) => item.label)
+      .filter((label) =>
+        assignedClasses.some((selected) => selected.trim().toLowerCase() === label.trim().toLowerCase())
+      );
 
     try {
       const response = await fetch(
@@ -371,6 +394,7 @@ export default function CreateTaskForm({
             title,
             class_name: className,
             teacher_name: teacherName.trim(),
+            assigned_classes: classOptions.length > 0 ? assignedInListOrder : null,
             sections: sections.map((section) => sectionPayload(section)),
           }),
         }
@@ -389,6 +413,7 @@ export default function CreateTaskForm({
 
       setTitle('');
       setClassName('');
+      setAssignedClasses([]);
       setSections([createSection()]);
       onCreated?.();
     } catch {
@@ -432,10 +457,30 @@ export default function CreateTaskForm({
             className="w-full comic-input"
             value={className}
             onChange={(event) => setClassName(event.target.value)}
-            placeholder="Grade 7B"
+            placeholder="M4, M5, M6"
             required
           />
+          <ComicText className="mt-2 text-sm text-[var(--comic-dark)]">
+            Shown beside the title on the student page.
+          </ComicText>
         </div>
+
+        {classOptions.length > 0 ? (
+          <div>
+            <ComicText className="text-[var(--comic-dark)] font-bold mb-2">Assign classes</ComicText>
+            <ComicText className="mb-2 text-sm text-[var(--comic-dark)]">
+              Students can only pick the classes you check here.
+            </ComicText>
+            <ClassCheckboxDropdown
+              classes={classOptions}
+              selected={assignedClasses}
+              onChange={(labels) => {
+                legacyAllClasses.current = false;
+                setAssignedClasses(labels);
+              }}
+            />
+          </div>
+        ) : null}
 
         <div>
           <ComicText className="text-[var(--comic-dark)] font-bold mb-2">Teacher name</ComicText>

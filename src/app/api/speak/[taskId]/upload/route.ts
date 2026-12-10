@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/speak-and-submit/api';
 import { getTaskById } from '@/lib/speak-and-submit/db';
+import { taskAllowsClass } from '@/lib/speak-and-submit/types';
 import { uploadAudioToR2 } from '@/lib/speak-and-submit/r2';
 
 interface RouteParams {
@@ -29,6 +30,10 @@ export async function POST(request: Request, { params }: RouteParams) {
 
     if (!studentName || !studentNumber || !classNumber) {
       return jsonError('Student name, number, and class are required', 400);
+    }
+
+    if (!taskAllowsClass(task.assigned_classes, classNumber)) {
+      return jsonError('This class is not assigned to this task', 400);
     }
 
     const itemIndex = Number.parseInt(String(itemIndexRaw ?? ''), 10);

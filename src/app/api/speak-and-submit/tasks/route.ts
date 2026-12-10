@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isTeacherAuthenticated } from '@/lib/speak-and-submit/auth';
 import { createTask, listTasks } from '@/lib/speak-and-submit/db';
-import { saveTeacherName } from '@/lib/speak-and-submit/settings';
+import { assignedClassSelectionError, saveTeacherName } from '@/lib/speak-and-submit/settings';
 import { getRequestOrigin, jsonError } from '@/lib/speak-and-submit/api';
 import { getStudentTaskUrl } from '@/lib/speak-and-submit/qr';
 import { normalizedSections, validateTaskPayload } from '@/lib/speak-and-submit/task-payload';
@@ -30,6 +30,8 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as CreateTaskPayload;
     const validationError = validateTaskPayload(body);
     if (validationError) return jsonError(validationError, 400);
+    const classError = await assignedClassSelectionError(body.assigned_classes);
+    if (classError) return jsonError(classError, 400);
 
     const sections = normalizedSections(body);
 

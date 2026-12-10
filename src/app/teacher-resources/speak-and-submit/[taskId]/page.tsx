@@ -133,6 +133,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                 initialTitle={task.title}
                 initialClassName={task.class_name}
                 initialTeacherName={task.teacher_name}
+                initialAssignedClasses={task.assigned_classes}
                 initialItems={items}
                 onCancel={closeEditor}
                 onSaved={(nextTask, nextItems) => {
@@ -153,6 +154,11 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                 </ComicTitle>
                 <ComicText className="text-[var(--comic-dark)] font-bold mb-1">
                   {task.teacher_name ? `${task.teacher_name} · ` : ''}Class: {task.class_name}
+                </ComicText>
+                <ComicText className="text-[var(--comic-dark)] mb-1 text-sm">
+                  {task.assigned_classes == null
+                    ? 'Student class list: every class'
+                    : `Student class list: ${task.assigned_classes.join(', ')}`}
                 </ComicText>
                 <ComicText className="text-[var(--comic-dark)] mb-4">
                   {task.task_type === 'mixed'

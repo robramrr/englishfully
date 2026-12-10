@@ -2,6 +2,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { getTaskById, getTaskItems } from '@/lib/speak-and-submit/db';
 import { getEntryConfig } from '@/lib/speak-and-submit/settings';
+import { scopeEntryConfigToClasses } from '@/lib/speak-and-submit/types';
 import { jsonError } from '@/lib/speak-and-submit/api';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,10 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
     const items = await getTaskItems(params.taskId);
     const teacherId = task.teacher_id || 'default';
-    const entryConfig = await getEntryConfig(teacherId);
+    const entryConfig = scopeEntryConfigToClasses(
+      await getEntryConfig(teacherId),
+      task.assigned_classes
+    );
 
     return NextResponse.json(
       {

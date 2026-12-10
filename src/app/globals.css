@@ -4098,6 +4098,33 @@ body::before {
   text-shadow: none;
 }
 
+.speak-page h2.speak-tool-title {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  white-space: nowrap;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  font-size: clamp(1.05rem, 4.2vw, 1.35rem);
+}
+
+.speak-page h2.speak-tool-title span {
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .speak-page h2.speak-tool-title {
+    gap: 0.5rem;
+    letter-spacing: 0.05em;
+    font-size: clamp(2rem, 4vw, 3rem);
+  }
+}
+
 /* Teacher /speak-and-submit — flat headings only */
 .speak-and-submit-page .comic-title {
   text-shadow: none;

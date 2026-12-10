@@ -5,6 +5,7 @@ import type { SubmitPayload } from '@/lib/speak-and-submit/types';
 import {
   getExpectedSubmissionItems,
   groupTaskItemsBySection,
+  taskAllowsClass,
 } from '@/lib/speak-and-submit/types';
 
 interface RouteParams {
@@ -20,6 +21,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     if (!body.student_name?.trim() || !body.student_number?.trim() || !body.class_number?.trim()) {
       return jsonError('Student name, number, and class are required', 400);
+    }
+
+    if (!taskAllowsClass(task.assigned_classes, body.class_number)) {
+      return jsonError('This class is not assigned to this task', 400);
     }
 
     if (!Array.isArray(body.recordings) || body.recordings.length === 0) {

@@ -12,6 +12,7 @@ import type {
 import {
   deriveTaskType,
   getDefaultMaxRecordingSeconds,
+  normalizeAssignedClassList,
   normalizeFocusTags,
   normalizePromptResponseMode,
   normalizeStudentNumber,
@@ -43,6 +44,10 @@ export async function ensureSchema(): Promise<void> {
       await sql`
         ALTER TABLE speak_tasks
         ADD COLUMN IF NOT EXISTS teacher_name TEXT NOT NULL DEFAULT ''
+      `;
+      await sql`
+        ALTER TABLE speak_tasks
+        ADD COLUMN IF NOT EXISTS assigned_classes TEXT
       `;
       await sql`
         ALTER TABLE speak_tasks
@@ -120,6 +125,7 @@ function rowToTask(row: Record<string, unknown>): SpeakTask {
     class_name: String(row.class_name ?? ''),
     max_recording_seconds: (row.max_recording_seconds as number) ?? 25,
     teacher_name: String(row.teacher_name ?? '').trim(),
+    assigned_classes: normalizeAssignedClassList(row.assigned_classes),
     qr_code_url: (row.qr_code_url as string | null) ?? null,
     created_at: new Date(row.created_at as string).toISOString(),
   };
@@ -200,10 +206,12 @@ export async function createTask(
   const { sections, taskType, maxRecordingSeconds } = prepareSections(payload);
 
   const teacherName = payload.teacher_name?.trim() ?? '';
+  const assignedClasses =
+    payload.assigned_classes == null ? null : JSON.stringify(payload.assigned_classes);
 
   await sql`
     INSERT INTO speak_tasks (
-      id, title, task_type, class_name, max_recording_seconds, teacher_name, qr_code_url
+      id, title, task_type, class_name, max_recording_seconds, teacher_name, assigned_classes, qr_code_url
     )
     VALUES (
       ${taskId},
@@ -212,6 +220,7 @@ export async function createTask(
       ${payload.class_name.trim()},
       ${maxRecordingSeconds},
       ${teacherName},
+      ${assignedClasses},
       ${studentUrl}
     )
   `;
@@ -355,6 +364,15 @@ export async function updateTask(
     await sql`DELETE FROM speak_task_items WHERE id = ${oldItem.id} AND task_id = ${taskId}`;
   }
 
+  const assignedClasses =
+    payload.assigned_classes === undefined
+      ? existing.assigned_classes == null
+        ? null
+        : JSON.stringify(existing.assigned_classes)
+      : payload.assigned_classes == null
+        ? null
+        : JSON.stringify(payload.assigned_classes);
+
   await sql`
     UPDATE speak_tasks
     SET
@@ -362,6 +380,7 @@ export async function updateTask(
       task_type = ${taskType},
       class_name = ${payload.class_name.trim()},
       teacher_name = ${payload.teacher_name?.trim() ?? ''},
+      assigned_classes = ${assignedClasses},
       max_recording_seconds = ${maxRecordingSeconds}
     WHERE id = ${taskId}
   `;
