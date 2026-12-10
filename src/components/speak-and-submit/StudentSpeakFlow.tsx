@@ -11,6 +11,7 @@ import ComicAudioPlayer from '../ComicAudioPlayer';
 import PromptFocusLine from './PromptFocusLine';
 import SpeakLanguageSwitch from './SpeakLanguageSwitch';
 import { localizeStudentError, speakStudentCopy, type SpeakStudentLanguage } from './studentCopy';
+import { collectTranslatableTexts } from '@/lib/speak-and-submit/student-text';
 import type { ItemTaskType, PublicTask } from '@/lib/speak-and-submit/types';
 import {
   STUDENT_LETTER_OPTIONS,
@@ -48,6 +49,7 @@ interface PromptOptionDisplayProps {
   exampleLabel: string;
   focusFallback: string;
   recordingLimit?: string;
+  sourceExample?: string | null;
   className?: string;
 }
 
@@ -62,6 +64,7 @@ function PromptOptionDisplay({
   exampleLabel,
   focusFallback,
   recordingLimit,
+  sourceExample,
   className = '',
 }: PromptOptionDisplayProps) {
   return (
@@ -85,6 +88,9 @@ function PromptOptionDisplay({
           <span className="text-[var(--comic-secondary)] not-italic font-bold">{exampleLabel} </span>
           {example}
         </p>
+      ) : null}
+      {sourceExample ? (
+        <p className="student-prompt-source text-[var(--comic-dark)]">{sourceExample}</p>
       ) : null}
       <PromptFocusLine
         label={isDefaultFocusLabel(focusLabel) ? null : focusLabel}
@@ -187,6 +193,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
   const [promptSelections, setPromptSelections] = useState<Record<number, string>>({});
   const [choosePromptSection, setChoosePromptSection] = useState<number | null>(null);
   const [language, setLanguage] = useState<SpeakStudentLanguage>('en');
+  const [thaiMap, setThaiMap] = useState<Record<string, string>>({});
   const copy = speakStudentCopy(language);
 
   const activeItems = useMemo(
@@ -267,6 +274,75 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
   function changeLanguage(next: SpeakStudentLanguage) {
     setLanguage(next);
     window.sessionStorage.setItem('speak-student-lang', next);
+  }
+
+  useEffect(() => {
+    if (language !== 'th' || !task) return undefined;
+    let cancelled = false;
+    const needed = collectTranslatableTexts(task);
+    let cached: Record<string, string> = {};
+    try {
+      const raw = window.sessionStorage.getItem('speak-student-th');
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        cached = parsed as Record<string, string>;
+      }
+    } catch {
+      cached = {};
+    }
+    const known: Record<string, string> = {};
+    for (const text of needed) {
+      if (typeof cached[text] === 'string' && cached[text]) known[text] = cached[text];
+    }
+    if (Object.keys(known).length > 0) {
+      setThaiMap((current) => ({ ...current, ...known }));
+    }
+    const missing = needed.filter((text) => !known[text]);
+    if (missing.length === 0) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    fetch(`/api/speak/${taskId}/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texts: missing }),
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        if (cancelled || !data?.translations || typeof data.translations !== 'object') return;
+        const incoming: Record<string, string> = {};
+        for (const [key, value] of Object.entries(data.translations as Record<string, unknown>)) {
+          if (typeof value === 'string' && value.trim()) incoming[key] = value.trim();
+        }
+        if (Object.keys(incoming).length === 0) return;
+        setThaiMap((current) => ({ ...current, ...incoming }));
+        try {
+          window.sessionStorage.setItem(
+            'speak-student-th',
+            JSON.stringify({ ...cached, ...incoming })
+          );
+        } catch {
+          // The page still shows the translation for this visit.
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language, task, taskId]);
+
+  function shown(text: string | null | undefined): string {
+    const value = text ?? '';
+    if (language !== 'th') return value;
+    const translated = thaiMap[value.trim()];
+    return translated || value;
+  }
+
+  function shownTags(tags: string[] | null | undefined): string[] {
+    return (tags ?? []).map((tag) => shown(tag));
   }
 
   useEffect(() => {
@@ -751,7 +827,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
             ✅ {copy.allDone}
           </ComicTitle>
           <ComicText className="text-[var(--comic-dark)] font-bold text-lg">
-            {copy.submitted(totalItems, task.title)}
+            {copy.submitted(totalItems, shown(task.title))}
           </ComicText>
         </ComicCard>
       </div>
@@ -769,27 +845,43 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
         }
         .speak-page .student-prompt-title,
         .speak-page .student-prompt-option-label {
-          font-size: 17px;
+          font-size: 19px;
           font-weight: bold;
         }
         .speak-page .student-prompt-rules {
-          font-size: 15px;
+          font-size: 17px;
           font-weight: normal;
         }
         .speak-page .student-prompt-example,
-        .speak-page .student-prompt-focus {
-          font-size: 15px;
+        .speak-page .student-prompt-focus,
+        .speak-page .student-spoken-meaning {
+          font-size: 17px;
           font-weight: normal;
         }
-        .speak-page .student-prompt-limit {
+        .speak-page .student-prompt-source {
           font-size: 15px;
+          font-style: italic;
+          font-weight: normal;
+          opacity: 0.65;
+        }
+        .speak-page .student-prompt-limit {
+          font-size: 17px;
           font-weight: bold;
           line-height: 1.35;
         }
         .speak-page .student-choose-prompt {
-          font-size: 17px;
+          font-size: 19px;
           font-weight: bold;
           line-height: 1.35;
+        }
+        .speak-page .speak-item-count {
+          margin-bottom: 0.35rem;
+          text-align: right;
+          font-size: 12px;
+          font-weight: 400;
+          line-height: 1.2;
+          color: var(--comic-dark);
+          opacity: 0.45;
         }
         .speak-page .speak-meta-line {
           font-size: 15px;
@@ -797,16 +889,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           line-height: 1.25;
         }
         .speak-page .speak-task-meta {
-          display: flex;
-          flex-flow: row nowrap;
-          align-items: center;
-          justify-content: center;
-          gap: 0.5rem;
-          max-width: 100%;
-        }
-        .speak-page .speak-task-meta p {
-          min-width: 0;
-          font-weight: 400;
+          font-weight: 500;
           line-height: 1.25;
           font-size: clamp(0.68rem, 2.6vw, 1rem);
         }
@@ -825,18 +908,11 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
             />
             <span>{copy.toolTitle}</span>
           </h2>
-          <div className="speak-task-meta">
-            <p className="text-[var(--comic-dark)]">
-              {task.title}
-              {task.teacher_name ? ` · ${task.teacher_name}` : ''}
-              {` · ${copy.classLabel} ${task.class_name}`}
-            </p>
-            <SpeakLanguageSwitch
-              language={language}
-              onChange={changeLanguage}
-              label={language === 'th' ? copy.switchToEnglish : copy.switchToThai}
-            />
-          </div>
+          <p className="speak-task-meta text-center text-[var(--comic-dark)]">
+            {shown(task.title)}
+            {task.teacher_name ? ` · ${task.teacher_name}` : ''}
+            {` · ${copy.classLabel} ${task.class_name}`}
+          </p>
         </div>
 
         {step === 'identity' ? (
@@ -958,8 +1034,8 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
               </>
             ) : null}
             {totalItems > 1 ? (
-              <p className="speak-meta-line mb-3 text-[var(--comic-secondary)]">
-                {copy.item(currentIndex + 1, totalItems)}
+              <p className="speak-item-count">
+                {currentIndex + 1}/{totalItems}
               </p>
             ) : null}
 
@@ -978,19 +1054,39 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
             <div className="mb-6">
               {currentItemType === 'prompt' ? (
                 <PromptOptionDisplay
-                  content={currentItem?.content ?? ''}
-                  rules={currentItem?.prompt_rules}
-                  example={currentItem?.prompt_example}
-                  focusLabel={currentItem?.prompt_focus_label}
-                  focusTags={currentItem?.prompt_focus_tags}
+                  content={shown(currentItem?.content)}
+                  rules={shown(currentItem?.prompt_rules)}
+                  example={shown(currentItem?.prompt_example)}
+                  sourceExample={
+                    language === 'th' &&
+                    currentItem?.prompt_example &&
+                    shown(currentItem.prompt_example).trim() !== currentItem.prompt_example.trim()
+                      ? currentItem.prompt_example
+                      : null
+                  }
+                  focusLabel={
+                    isDefaultFocusLabel(currentItem?.prompt_focus_label)
+                      ? null
+                      : shown(currentItem?.prompt_focus_label)
+                  }
+                  focusTags={shownTags(currentItem?.prompt_focus_tags)}
                   rulesLabel={copy.rules}
                   exampleLabel={copy.example}
                   focusFallback={copy.rememberToUse}
                 />
               ) : (
-                <ComicText className="text-[var(--comic-dark)] font-bold text-xl leading-relaxed">
-                  {currentItem?.content}
-                </ComicText>
+                <>
+                  <ComicText className="text-[var(--comic-dark)] font-bold text-xl leading-relaxed">
+                    {currentItem?.content}
+                  </ComicText>
+                  {language === 'th' &&
+                  currentItem?.content &&
+                  shown(currentItem.content).trim() !== currentItem.content.trim() ? (
+                    <p className="student-spoken-meaning mt-1 text-[var(--comic-dark)]">
+                      {shown(currentItem.content)}
+                    </p>
+                  ) : null}
+                </>
               )}
             </div>
 
@@ -1081,12 +1177,23 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                   className="w-full cursor-pointer text-left comic-border bg-white rounded-lg p-3 hover:bg-[var(--comic-light)] transition-colors"
                 >
                   <PromptOptionDisplay
-                    content={option.content}
+                    content={shown(option.content)}
                     optionLabel={copy.option(index + 1)}
-                    rules={option.prompt_rules}
-                    example={option.prompt_example}
-                    focusLabel={option.prompt_focus_label}
-                    focusTags={option.prompt_focus_tags}
+                    rules={shown(option.prompt_rules)}
+                    example={shown(option.prompt_example)}
+                    sourceExample={
+                      language === 'th' &&
+                      option.prompt_example &&
+                      shown(option.prompt_example).trim() !== option.prompt_example.trim()
+                        ? option.prompt_example
+                        : null
+                    }
+                    focusLabel={
+                      isDefaultFocusLabel(option.prompt_focus_label)
+                        ? null
+                        : shown(option.prompt_focus_label)
+                    }
+                    focusTags={shownTags(option.prompt_focus_tags)}
                     rulesLabel={copy.rules}
                     exampleLabel={copy.example}
                     focusFallback={copy.rememberToUse}
@@ -1105,6 +1212,14 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
         {error ? (
           <ComicText className="text-[var(--comic-danger)] font-bold text-center">{error}</ComicText>
         ) : null}
+
+        <div className="flex justify-end">
+          <SpeakLanguageSwitch
+            language={language}
+            onChange={changeLanguage}
+            label={language === 'th' ? copy.switchToEnglish : copy.switchToThai}
+          />
+        </div>
       </div>
     </div>
   );
