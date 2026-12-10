@@ -45,6 +45,10 @@ export default function PrintHandout({
           font-size: 17px;
           font-weight: bold;
         }
+        .speak-and-submit-page .print-prompt-limit {
+          font-size: 15px;
+          font-weight: bold;
+        }
         .speak-and-submit-page .print-prompt-rules {
           font-size: 15px;
           font-weight: normal;
@@ -106,6 +110,11 @@ export default function PrintHandout({
           .speak-and-submit-page .print-prompt-option-label {
             font-size: 17px !important;
             line-height: 1.35 !important;
+          }
+          .speak-and-submit-page .print-prompt-limit {
+            font-size: 15px !important;
+            line-height: 1.35 !important;
+            font-weight: bold !important;
           }
           .speak-and-submit-page .print-prompt-rules {
             font-size: 15px !important;
@@ -242,6 +251,9 @@ export default function PrintHandout({
                                   Option {index + 1}
                                 </span>
                               ) : null}
+                            </p>
+                            <p className="print-prompt-limit text-sm font-bold text-[var(--comic-secondary)]">
+                              Max {item.max_recording_seconds || task.max_recording_seconds}s
                             </p>
                             {item.prompt_rules ? (
                               <p className="print-prompt-rules leading-snug">

@@ -22,6 +22,7 @@ import type {
   SpeakTaskItem,
 } from '@/lib/speak-and-submit/types';
 import {
+  clampRecordingSeconds,
   getDefaultMaxRecordingSeconds,
   groupTaskItemsBySection,
   normalizeFocusTags,
@@ -55,6 +56,7 @@ interface PromptDraft {
   focusLabel: string;
   focusTags: string[];
   tagDraft: string;
+  maxRecordingSeconds: number;
 }
 
 interface SectionState {
@@ -71,7 +73,63 @@ function emptyItem(): ItemDraft {
 }
 
 function emptyPrompt(): PromptDraft {
-  return { content: '', rules: '', example: '', focusLabel: '', focusTags: [], tagDraft: '' };
+  return {
+    content: '',
+    rules: '',
+    example: '',
+    focusLabel: '',
+    focusTags: [],
+    tagDraft: '',
+    maxRecordingSeconds: getDefaultMaxRecordingSeconds('prompt'),
+  };
+}
+
+function RecordingLimitField({
+  value,
+  helper,
+  onChange,
+}: {
+  value: number;
+  helper: string;
+  onChange: (seconds: number) => void;
+}) {
+  return (
+    <div>
+      <ComicText className="text-[var(--comic-dark)] font-bold mb-2">
+        Recording limit (seconds)
+      </ComicText>
+      <ComicText className="text-[var(--comic-dark)] text-sm mb-2">{helper}</ComicText>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {RECORDING_LIMITS.map((seconds) => (
+          <button
+            key={seconds}
+            type="button"
+            onClick={() => onChange(seconds)}
+            className={`rounded-full border-2 border-[var(--comic-black)] px-3 py-1 text-sm font-bold ${
+              value === seconds
+                ? 'comic-bg-secondary text-white'
+                : 'bg-white text-[var(--comic-dark)]'
+            }`}
+          >
+            {seconds}s
+          </button>
+        ))}
+      </div>
+      <input
+        type="number"
+        min={5}
+        max={300}
+        className="w-full comic-input"
+        value={value}
+        onChange={(event) => {
+          const parsed = Number.parseInt(event.target.value, 10);
+          if (!Number.isFinite(parsed)) return;
+          onChange(parsed);
+        }}
+        required
+      />
+    </div>
+  );
 }
 
 function createSection(itemType: ItemTaskType = 'single_sentence'): SectionState {
@@ -109,6 +167,10 @@ function sectionsFromItems(items: SpeakTaskItem[]): SectionState[] {
           focusLabel: item.prompt_focus_label ?? '',
           focusTags: item.prompt_focus_tags ?? [],
           tagDraft: '',
+          maxRecordingSeconds:
+            item.max_recording_seconds != null && item.max_recording_seconds > 0
+              ? item.max_recording_seconds
+              : maxRecordingSeconds,
         })),
       };
     }
@@ -202,6 +264,7 @@ export default function CreateTaskForm({
           focusLabel: '',
           focusTags: [],
           tagDraft: '',
+          maxRecordingSeconds: getDefaultMaxRecordingSeconds('prompt'),
         }));
       const sourceItems = section.item_type === 'prompt' ? itemsFromPrompts : section.items;
       const sourcePrompts = section.item_type === 'prompt' ? section.prompts : promptsFromItems;
@@ -321,20 +384,23 @@ export default function CreateTaskForm({
 
   function sectionPayload(section: SectionState) {
     if (section.item_type === 'prompt') {
+      const prompts = section.prompts.filter((prompt) => prompt.content.trim());
+      const limits = prompts.map((prompt) =>
+        clampRecordingSeconds(prompt.maxRecordingSeconds, getDefaultMaxRecordingSeconds('prompt'))
+      );
       return {
         item_type: section.item_type,
-        max_recording_seconds: section.max_recording_seconds,
+        max_recording_seconds: limits.length > 0 ? Math.max(...limits) : section.max_recording_seconds,
         prompt_response_mode: section.prompt_response_mode,
-        items: section.prompts
-          .filter((prompt) => prompt.content.trim())
-          .map((prompt) => ({
-            id: prompt.id,
-            content: prompt.content.trim(),
-            prompt_rules: prompt.rules.trim() || undefined,
-            prompt_example: prompt.example.trim() || undefined,
-            prompt_focus_label: prompt.focusLabel.trim() || undefined,
-            prompt_focus_tags: normalizeFocusTags([...prompt.focusTags, prompt.tagDraft]),
-          })),
+        items: prompts.map((prompt, index) => ({
+          id: prompt.id,
+          content: prompt.content.trim(),
+          prompt_rules: prompt.rules.trim() || undefined,
+          prompt_example: prompt.example.trim() || undefined,
+          prompt_focus_label: prompt.focusLabel.trim() || undefined,
+          prompt_focus_tags: normalizeFocusTags([...prompt.focusTags, prompt.tagDraft]),
+          max_recording_seconds: limits[index],
+        })),
       };
     }
 
@@ -552,51 +618,18 @@ export default function CreateTaskForm({
                   </div>
                 </div>
 
-                <div>
-                  <ComicText className="text-[var(--comic-dark)] font-bold mb-2">
-                    Recording limit (seconds)
-                  </ComicText>
-                  <ComicText className="text-[var(--comic-dark)] text-sm mb-2">
-                    The student recording stops at this time. Open prompts start at 60 seconds until you change it.
-                  </ComicText>
-                  <div className="mb-3 flex flex-wrap gap-2">
-                    {RECORDING_LIMITS.map((seconds) => (
-                      <button
-                        key={seconds}
-                        type="button"
-                        onClick={() =>
-                          updateSection(section.id, (current) => ({
-                            ...current,
-                            max_recording_seconds: seconds,
-                          }))
-                        }
-                        className={`rounded-full border-2 border-[var(--comic-black)] px-3 py-1 text-sm font-bold ${
-                          section.max_recording_seconds === seconds
-                            ? 'comic-bg-secondary text-white'
-                            : 'bg-white text-[var(--comic-dark)]'
-                        }`}
-                      >
-                        {seconds}s
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="number"
-                    min={5}
-                    max={300}
-                    className="w-full comic-input"
+                {isPrompt ? null : (
+                  <RecordingLimitField
                     value={section.max_recording_seconds}
-                    onChange={(event) =>
+                    helper="The student recording stops at this time."
+                    onChange={(seconds) =>
                       updateSection(section.id, (current) => ({
                         ...current,
-                        max_recording_seconds:
-                          Number.parseInt(event.target.value, 10) ||
-                          getDefaultMaxRecordingSeconds(current.item_type),
+                        max_recording_seconds: seconds,
                       }))
                     }
-                    required
                   />
-                </div>
+                )}
 
                 <div className="space-y-3">
                   {isPrompt ? (
@@ -676,6 +709,20 @@ export default function CreateTaskForm({
                               required
                             />
                           </div>
+                          <RecordingLimitField
+                            value={prompt.maxRecordingSeconds}
+                            helper="This prompt stops at this time. Use a shorter limit for a short answer."
+                            onChange={(seconds) =>
+                              updateSection(section.id, (current) => ({
+                                ...current,
+                                prompts: current.prompts.map((entry, promptIndex) =>
+                                  promptIndex === index
+                                    ? { ...entry, maxRecordingSeconds: seconds }
+                                    : entry
+                                ),
+                              }))
+                            }
+                          />
                           <div>
                             <ComicText className="text-[var(--comic-dark)] font-bold mb-1 text-sm">
                               Rules

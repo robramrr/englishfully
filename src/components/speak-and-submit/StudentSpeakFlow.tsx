@@ -46,6 +46,7 @@ interface PromptOptionDisplayProps {
   rulesLabel: string;
   exampleLabel: string;
   focusFallback: string;
+  recordingLimit?: string;
   className?: string;
 }
 
@@ -59,6 +60,7 @@ function PromptOptionDisplay({
   rulesLabel,
   exampleLabel,
   focusFallback,
+  recordingLimit,
   className = '',
 }: PromptOptionDisplayProps) {
   return (
@@ -71,6 +73,11 @@ function PromptOptionDisplay({
           </span>
         ) : null}
       </p>
+      {recordingLimit ? (
+        <p className="student-prompt-limit text-sm font-bold text-[var(--comic-secondary)]">
+          {recordingLimit}
+        </p>
+      ) : null}
       {rules ? (
         <p className="student-prompt-rules text-[var(--comic-dark)]">
           <span className="text-[var(--comic-secondary)] font-bold">{rulesLabel} </span>
@@ -949,6 +956,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                   rulesLabel={copy.rules}
                   exampleLabel={copy.example}
                   focusFallback={copy.rememberToUse}
+                  recordingLimit={copy.maxRecording(maxRecordingSeconds)}
                 />
               ) : (
                 <ComicText className="text-[var(--comic-dark)] font-bold text-xl leading-relaxed">
@@ -1053,6 +1061,11 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                     rulesLabel={copy.rules}
                     exampleLabel={copy.example}
                     focusFallback={copy.rememberToUse}
+                    recordingLimit={copy.maxRecording(
+                      Number(option.max_recording_seconds) > 0
+                        ? Number(option.max_recording_seconds)
+                        : maxRecordingSeconds
+                    )}
                   />
                 </div>
               ))}

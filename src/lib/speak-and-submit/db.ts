@@ -10,6 +10,7 @@ import type {
   TaskType,
 } from './types';
 import {
+  clampRecordingSeconds,
   deriveTaskType,
   getDefaultMaxRecordingSeconds,
   normalizeAssignedClassList,
@@ -169,23 +170,32 @@ function rowToSubmission(row: Record<string, unknown>): SpeakSubmission {
 }
 
 function prepareSections(payload: CreateTaskPayload) {
-  const sections = payload.sections.map((section) => ({
-    item_type: section.item_type,
-    max_recording_seconds: Math.min(
-      300,
-      Math.max(
-        5,
-        section.max_recording_seconds || getDefaultMaxRecordingSeconds(section.item_type)
-      )
-    ),
-    prompt_response_mode:
-      section.item_type === 'prompt'
-        ? normalizePromptResponseMode(section.prompt_response_mode)
-        : undefined,
-    items: section.items
+  const sections = payload.sections.map((section) => {
+    const sectionLimit = clampRecordingSeconds(
+      section.max_recording_seconds,
+      getDefaultMaxRecordingSeconds(section.item_type)
+    );
+    const items = section.items
       .map((item) => normalizeTaskItemInput(item))
-      .filter((item) => item.content.length > 0),
-  }));
+      .filter((item) => item.content.length > 0)
+      .map((item) => ({
+        ...item,
+        max_recording_seconds:
+          section.item_type === 'prompt'
+            ? clampRecordingSeconds(item.max_recording_seconds, sectionLimit)
+            : sectionLimit,
+      }));
+    const itemLimits = items.map((item) => item.max_recording_seconds);
+    return {
+      item_type: section.item_type,
+      max_recording_seconds: itemLimits.length > 0 ? Math.max(...itemLimits) : sectionLimit,
+      prompt_response_mode:
+        section.item_type === 'prompt'
+          ? normalizePromptResponseMode(section.prompt_response_mode)
+          : undefined,
+      items,
+    };
+  });
 
   const flatItems = sections.flatMap((section) => section.items);
   if (flatItems.length === 0) {
@@ -193,7 +203,7 @@ function prepareSections(payload: CreateTaskPayload) {
   }
 
   const taskType = deriveTaskType(sections);
-  const maxRecordingSeconds = Math.max(...sections.map((section) => section.max_recording_seconds));
+  const maxRecordingSeconds = Math.max(...flatItems.map((item) => item.max_recording_seconds));
   return { sections, taskType, maxRecordingSeconds };
 }
 
@@ -243,7 +253,7 @@ export async function createTask(
           ${item.content},
           ${section.item_type},
           ${sectionIndex},
-          ${section.max_recording_seconds},
+          ${item.max_recording_seconds},
           ${item.prompt_rules ?? null},
           ${item.prompt_example ?? null},
           ${item.prompt_focus_label ?? null},
@@ -258,7 +268,7 @@ export async function createTask(
         content: item.content,
         item_type: section.item_type,
         section_index: sectionIndex,
-        max_recording_seconds: section.max_recording_seconds,
+        max_recording_seconds: item.max_recording_seconds,
         prompt_rules: item.prompt_rules ?? null,
         prompt_example: item.prompt_example ?? null,
         prompt_focus_label: item.prompt_focus_label ?? null,
@@ -303,7 +313,7 @@ export async function updateTask(
             content = ${item.content},
             item_type = ${section.item_type},
             section_index = ${sectionIndex},
-            max_recording_seconds = ${section.max_recording_seconds},
+            max_recording_seconds = ${item.max_recording_seconds},
             prompt_rules = ${item.prompt_rules ?? null},
             prompt_example = ${item.prompt_example ?? null},
             prompt_focus_label = ${item.prompt_focus_label ?? null},
@@ -324,7 +334,7 @@ export async function updateTask(
             ${item.content},
             ${section.item_type},
             ${sectionIndex},
-            ${section.max_recording_seconds},
+            ${item.max_recording_seconds},
             ${item.prompt_rules ?? null},
             ${item.prompt_example ?? null},
             ${item.prompt_focus_label ?? null},
@@ -341,7 +351,7 @@ export async function updateTask(
         content: item.content,
         item_type: section.item_type,
         section_index: sectionIndex,
-        max_recording_seconds: section.max_recording_seconds,
+        max_recording_seconds: item.max_recording_seconds,
         prompt_rules: item.prompt_rules ?? null,
         prompt_example: item.prompt_example ?? null,
         prompt_focus_label: item.prompt_focus_label ?? null,

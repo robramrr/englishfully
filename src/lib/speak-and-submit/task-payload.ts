@@ -1,6 +1,7 @@
 import type { CreateTaskPayload, TaskSectionInput } from './types';
 import {
   ITEM_TASK_TYPES,
+  clampRecordingSeconds,
   getDefaultMaxRecordingSeconds,
   normalizePromptResponseMode,
   normalizeTaskItemInput,
@@ -17,15 +18,29 @@ export function normalizeSection(section: TaskSectionInput): TaskSectionInput | 
 
   if (itemType === 'single_sentence' && items.length !== 1) return null;
 
-  const maxSeconds = section.max_recording_seconds ?? getDefaultMaxRecordingSeconds(itemType);
-  if (maxSeconds < 5 || maxSeconds > 300) return null;
+  const fallback = getDefaultMaxRecordingSeconds(itemType);
+  const sectionSeconds = section.max_recording_seconds ?? fallback;
+
+  if (itemType === 'prompt') {
+    const sectionFallback =
+      sectionSeconds >= 5 && sectionSeconds <= 300 ? sectionSeconds : fallback;
+    const withLimits = items.map((item) => ({
+      ...item,
+      max_recording_seconds: clampRecordingSeconds(item.max_recording_seconds, sectionFallback),
+    }));
+    return {
+      item_type: itemType,
+      max_recording_seconds: Math.max(...withLimits.map((item) => item.max_recording_seconds)),
+      prompt_response_mode: normalizePromptResponseMode(section.prompt_response_mode),
+      items: withLimits,
+    };
+  }
+
+  if (sectionSeconds < 5 || sectionSeconds > 300) return null;
 
   return {
     item_type: itemType,
-    max_recording_seconds: maxSeconds,
-    ...(itemType === 'prompt'
-      ? { prompt_response_mode: normalizePromptResponseMode(section.prompt_response_mode) }
-      : {}),
+    max_recording_seconds: sectionSeconds,
     items,
   };
 }

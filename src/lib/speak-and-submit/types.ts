@@ -37,6 +37,13 @@ export function getDefaultMaxRecordingSeconds(taskType: ItemTaskType): number {
   return DEFAULT_MAX_RECORDING_SECONDS[taskType];
 }
 
+/** Keep a recording limit inside the 5–300 second range the recorder accepts. */
+export function clampRecordingSeconds(value: unknown, fallback: number): number {
+  const raw = typeof value === 'number' ? value : Number(value);
+  const seconds = Number.isFinite(raw) ? Math.round(raw) : fallback;
+  return Math.min(300, Math.max(5, seconds));
+}
+
 export function deriveTaskType(sections: TaskSectionInput[]): TaskType {
   const types = new Set(sections.map((section) => section.item_type));
   if (types.size > 1) return 'mixed';
@@ -67,6 +74,8 @@ export interface TaskItemInput {
   prompt_example?: string;
   prompt_focus_label?: string;
   prompt_focus_tags?: string[];
+  /** Open prompts store a limit on each question. Other types use the section limit. */
+  max_recording_seconds?: number;
 }
 
 export function normalizeFocusTags(value: unknown): string[] {
@@ -148,6 +157,9 @@ export function normalizeTaskItemInput(
     prompt_example: item.prompt_example?.trim() || undefined,
     prompt_focus_label: item.prompt_focus_label?.trim() || undefined,
     prompt_focus_tags: normalizeFocusTags(item.prompt_focus_tags),
+    ...(Number.isFinite(item.max_recording_seconds)
+      ? { max_recording_seconds: Math.round(item.max_recording_seconds as number) }
+      : {}),
   };
 }
 
