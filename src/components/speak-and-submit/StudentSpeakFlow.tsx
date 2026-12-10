@@ -10,13 +10,14 @@ import ComicTitle from '../ComicTitle';
 import ComicAudioPlayer from '../ComicAudioPlayer';
 import PromptFocusLine from './PromptFocusLine';
 import SpeakLanguageSwitch from './SpeakLanguageSwitch';
-import { speakStudentCopy, type SpeakStudentLanguage } from './studentCopy';
+import { localizeStudentError, speakStudentCopy, type SpeakStudentLanguage } from './studentCopy';
 import type { ItemTaskType, PublicTask } from '@/lib/speak-and-submit/types';
 import {
   STUDENT_LETTER_OPTIONS,
   buildStudentRecordingItems,
   getDefaultEntryConfig,
   getPromptSectionsNeedingChoice,
+  isDefaultFocusLabel,
   sectionChoosesOnePrompt,
   groupTaskItemsBySection,
   sortSpeakClassOptions,
@@ -73,11 +74,6 @@ function PromptOptionDisplay({
           </span>
         ) : null}
       </p>
-      {recordingLimit ? (
-        <p className="student-prompt-limit text-sm font-bold text-[var(--comic-secondary)]">
-          {recordingLimit}
-        </p>
-      ) : null}
       {rules ? (
         <p className="student-prompt-rules text-[var(--comic-dark)]">
           <span className="text-[var(--comic-secondary)] font-bold">{rulesLabel} </span>
@@ -91,11 +87,14 @@ function PromptOptionDisplay({
         </p>
       ) : null}
       <PromptFocusLine
-        label={focusLabel}
+        label={isDefaultFocusLabel(focusLabel) ? null : focusLabel}
         tags={focusTags}
         emptyLabel={focusFallback}
         className="student-prompt-focus text-[var(--comic-dark)]"
       />
+      {recordingLimit ? (
+        <p className="student-prompt-limit text-[var(--comic-secondary)]">{recordingLimit}</p>
+      ) : null}
     </div>
   );
 }
@@ -419,7 +418,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
       });
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error || copy.verifyFailed);
+        setError(localizeStudentError(data.error || copy.verifyFailed, language));
         return;
       }
       if (data.alreadySubmitted) {
@@ -587,7 +586,12 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
       }, 250);
     } catch (err) {
       releaseMicStream();
-      setError(err instanceof Error ? err.message : 'Could not start recording.');
+      setError(
+        localizeStudentError(
+          err instanceof Error ? err.message : 'Could not start recording.',
+          language
+        )
+      );
     }
   }
 
@@ -705,7 +709,9 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
       setStep('done');
     } catch (err) {
       setStep('record');
-      setError(err instanceof Error ? err.message : copy.submitFailed);
+      setError(
+        localizeStudentError(err instanceof Error ? err.message : copy.submitFailed, language)
+      );
     }
   }
 
@@ -718,7 +724,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
 
   if (step === 'loading') {
     return (
-      <div className="speak-page min-h-screen flex items-center justify-center px-4">
+      <div className={`speak-page min-h-screen flex items-center justify-center px-4 ${language === 'th' ? 'speak-lang-th' : ''}`}>
         <ComicText className="text-[var(--comic-dark)] font-bold text-xl">{copy.loading}</ComicText>
       </div>
     );
@@ -726,7 +732,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
 
   if (step === 'error' || !task) {
     return (
-      <div className="speak-page min-h-screen flex items-center justify-center px-4">
+      <div className={`speak-page min-h-screen flex items-center justify-center px-4 ${language === 'th' ? 'speak-lang-th' : ''}`}>
         <ComicCard className="max-w-lg w-full text-center">
           <ComicTitle level={2} className="mb-4 text-[var(--comic-danger)]">
             {copy.taskUnavailable}
@@ -739,7 +745,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
 
   if (step === 'done') {
     return (
-      <div className="speak-page min-h-screen flex items-center justify-center px-4 py-10">
+      <div className={`speak-page min-h-screen flex items-center justify-center px-4 py-10 ${language === 'th' ? 'speak-lang-th' : ''}`}>
         <ComicCard className="max-w-lg w-full text-center">
           <ComicTitle level={2} className="mb-4 text-[var(--comic-success)]">
             ✅ {copy.allDone}
@@ -753,7 +759,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
   }
 
   return (
-    <div className="speak-page min-h-screen bg-[var(--comic-light)] px-4 py-8">
+    <div className={`speak-page min-h-screen bg-[var(--comic-light)] px-4 py-8 ${language === 'th' ? 'speak-lang-th' : ''}`}>
       <style jsx global>{`
         .speak-page .student-prompt-option {
           line-height: 1.35;
@@ -775,21 +781,38 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           font-size: 15px;
           font-weight: normal;
         }
+        .speak-page .student-prompt-limit {
+          font-size: 15px;
+          font-weight: bold;
+          line-height: 1.35;
+        }
         .speak-page .student-choose-prompt {
           font-size: 17px;
           font-weight: bold;
           line-height: 1.35;
         }
+        .speak-page .speak-meta-line {
+          font-size: 15px;
+          font-weight: bold;
+          line-height: 1.25;
+        }
+        .speak-page .speak-task-meta {
+          display: flex;
+          flex-flow: row nowrap;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          max-width: 100%;
+        }
+        .speak-page .speak-task-meta p {
+          min-width: 0;
+          font-weight: 400;
+          line-height: 1.25;
+          font-size: clamp(0.68rem, 2.6vw, 1rem);
+        }
       `}</style>
       <div className="max-w-xl mx-auto space-y-6">
         <div className="text-center">
-          <div className="mb-2 flex justify-end">
-            <SpeakLanguageSwitch
-              language={language}
-              onChange={changeLanguage}
-              label={language === 'th' ? copy.switchToEnglish : copy.switchToThai}
-            />
-          </div>
           <h2
             className={`comic-title speak-tool-title mb-2 text-[var(--comic-secondary)] ${
               language === 'th' ? 'speak-tool-title-th' : ''
@@ -802,11 +825,18 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
             />
             <span>{copy.toolTitle}</span>
           </h2>
-          <p className="text-center text-[13px] font-normal leading-snug text-[var(--comic-dark)] sm:text-base">
-            {task.title}
-            {task.teacher_name ? ` · ${task.teacher_name}` : ''}
-            {` · ${copy.classLabel} ${task.class_name}`}
-          </p>
+          <div className="speak-task-meta">
+            <p className="text-[var(--comic-dark)]">
+              {task.title}
+              {task.teacher_name ? ` · ${task.teacher_name}` : ''}
+              {` · ${copy.classLabel} ${task.class_name}`}
+            </p>
+            <SpeakLanguageSwitch
+              language={language}
+              onChange={changeLanguage}
+              label={language === 'th' ? copy.switchToEnglish : copy.switchToThai}
+            />
+          </div>
         </div>
 
         {step === 'identity' ? (
@@ -870,7 +900,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                   onChange={(event) => setStudentNumber(event.target.value)}
                   required
                 >
-                  <option value="">#</option>
+                  <option value="">{copy.studentNumber}</option>
                   {studentNumberOptions.map((number) => (
                     <option key={number} value={number}>
                       {number}
@@ -885,7 +915,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                     onChange={(event) => setStudentLetter(event.target.value.toUpperCase())}
                     required
                   >
-                    <option value="">ID</option>
+                    <option value="">{copy.studentId}</option>
                     {STUDENT_LETTER_OPTIONS.map((letter) => (
                       <option key={letter} value={letter}>
                         {letter}
@@ -916,21 +946,21 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
             {showSectionHeader ? (
               <>
                 {sectionCount > 1 ? (
-                  <ComicText className="text-[var(--comic-secondary)] font-bold mb-1">
+                  <p className="speak-meta-line mb-1 text-[var(--comic-secondary)]">
                     {copy.part((currentItem?.section_index ?? 0) + 1, sectionCount)}
-                  </ComicText>
+                  </p>
                 ) : null}
                 {currentItemType !== 'prompt' ? (
-                  <ComicText className="text-[var(--comic-dark)] font-bold mb-2">
+                  <p className="speak-meta-line mb-2 text-[var(--comic-dark)]">
                     {taskTypeLabel(currentItemType)}
-                  </ComicText>
+                  </p>
                 ) : null}
               </>
             ) : null}
             {totalItems > 1 ? (
-              <ComicText className="text-[var(--comic-secondary)] font-bold text-lg mb-4">
+              <p className="speak-meta-line mb-3 text-[var(--comic-secondary)]">
                 {copy.item(currentIndex + 1, totalItems)}
-              </ComicText>
+              </p>
             ) : null}
 
             {canChangePromptChoice ? (
@@ -956,7 +986,6 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                   rulesLabel={copy.rules}
                   exampleLabel={copy.example}
                   focusFallback={copy.rememberToUse}
-                  recordingLimit={copy.maxRecording(maxRecordingSeconds)}
                 />
               ) : (
                 <ComicText className="text-[var(--comic-dark)] font-bold text-xl leading-relaxed">
@@ -974,9 +1003,9 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
             <div className="flex flex-col gap-4">
               {!isRecording && !recordings[currentIndex]?.audioUrl ? (
                 <>
-                  <ComicText className="text-center text-[var(--comic-secondary)] font-bold text-sm">
+                  <p className="speak-meta-line text-center text-[var(--comic-secondary)]">
                     {copy.maxRecording(maxRecordingSeconds)}
-                  </ComicText>
+                  </p>
                   <ComicButton variant="danger" size="lg" className="w-full" onClick={startRecording}>
                     {copy.startRecording}
                   </ComicButton>

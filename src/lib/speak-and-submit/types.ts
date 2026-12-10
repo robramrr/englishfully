@@ -126,6 +126,15 @@ export function formatFocusLabel(
   return /[:.!?？。]$/.test(text) ? text : `${text}:`;
 }
 
+/** The editor placeholder. Treat it as empty so the student page can translate it. */
+export function isDefaultFocusLabel(label: string | null | undefined): boolean {
+  const trimmed = (label ?? '')
+    .trim()
+    .replace(/[:：.!?？。]+\s*$/, '')
+    .trim();
+  return !trimmed || /^remember to use$/i.test(trimmed);
+}
+
 export function normalizePromptResponseMode(value: unknown): PromptResponseMode {
   return value === 'choose_one' ? 'choose_one' : 'all_required';
 }

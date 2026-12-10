@@ -8,6 +8,8 @@ export interface SpeakStudentCopy {
   lastName: string;
   selectClass: string;
   classPlaceholder: string;
+  studentNumber: string;
+  studentId: string;
   continue: string;
   checking: string;
   recordingsNote: string;
@@ -64,6 +66,8 @@ const en: SpeakStudentCopy = {
   lastName: 'Last name',
   selectClass: 'Select Class',
   classPlaceholder: 'Class',
+  studentNumber: 'No.',
+  studentId: 'ID',
   continue: 'Continue',
   checking: 'Checking…',
   recordingsNote: 'Recordings used for class feedback',
@@ -121,6 +125,8 @@ const th: SpeakStudentCopy = {
   lastName: 'นามสกุล',
   selectClass: 'เลือกห้อง',
   classPlaceholder: 'ห้อง',
+  studentNumber: 'เลขที่',
+  studentId: 'ไอดี',
   continue: 'ต่อไป',
   checking: 'กำลังตรวจสอบ…',
   recordingsNote: 'เสียงที่บันทึกใช้สำหรับให้ข้อเสนอแนะในชั้นเรียน',
@@ -171,4 +177,33 @@ const th: SpeakStudentCopy = {
 
 export function speakStudentCopy(language: SpeakStudentLanguage): SpeakStudentCopy {
   return language === 'th' ? th : en;
+}
+
+const TH_ERRORS: Record<string, string> = {
+  'This class is not assigned to this task': 'ห้องนี้ไม่ได้อยู่ในงานนี้',
+  'Student number and class are required': 'กรุณาเลือกเลขที่และห้อง',
+  'Student name, number, and class are required': 'กรุณากรอกชื่อ เลขที่ และห้อง',
+  'Failed to check submission status': 'ตรวจสอบสถานะการส่งไม่ได้',
+  'Failed to load task': 'โหลดงานพูดนี้ไม่ได้',
+  'Task not found': 'ไม่พบงานพูดนี้',
+  'Microphone access is required to complete this homework.':
+    'ต้องใช้ไมโครโฟนเพื่อทำการบ้านนี้',
+  'Could not start recording.': 'เริ่มบันทึกไม่ได้',
+  'Recording is empty. Please re-record this item.': 'ไม่มีเสียง กรุณาบันทึกข้อนี้อีกครั้ง',
+  'Audio upload failed': 'อัปโหลดเสียงไม่สำเร็จ',
+  'Audio file is required': 'ต้องมีไฟล์เสียง',
+  'Audio file is empty': 'ไฟล์เสียงว่างเปล่า',
+  'Submission failed': 'ส่งไม่สำเร็จ กรุณาลองอีกครั้ง',
+  'At least one recording is required': 'กรุณาบันทึกอย่างน้อยหนึ่งข้อ',
+  'Please submit a recording for every item': 'กรุณาบันทึกทุกข้อก่อนส่ง',
+  'Please choose and record exactly one prompt': 'กรุณาเลือกและบันทึกหนึ่งหัวข้อ',
+  'Invalid task item in submission': 'มีข้อที่ไม่ถูกต้องในการส่ง',
+  'Invalid recording for unselected item': 'มีเสียงของหัวข้อที่ไม่ได้เลือก',
+  'Each recording must include an audio URL': 'ทุกข้อต้องมีไฟล์เสียง',
+  'Valid item index is required': 'ไม่พบข้อที่กำลังบันทึก',
+};
+
+export function localizeStudentError(message: string, language: SpeakStudentLanguage): string {
+  if (language !== 'th') return message;
+  return TH_ERRORS[message] ?? message;
 }

@@ -50,7 +50,19 @@ export default function SpeakLanguageSwitch({
       className="relative h-8 w-16 shrink-0 rounded-full border-2 border-[var(--comic-black)] bg-white"
     >
       <span
-        className="absolute top-0.5 left-0.5 h-6 w-6 overflow-hidden rounded-full border border-[var(--comic-black)] shadow-sm transition-transform duration-200 ease-out"
+        aria-hidden
+        className="pointer-events-none absolute top-0.5 left-0.5 h-6 w-6 overflow-hidden rounded-full opacity-50 grayscale"
+      >
+        <RoundFlag language="en" />
+      </span>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-0.5 right-0.5 h-6 w-6 overflow-hidden rounded-full opacity-50 grayscale"
+      >
+        <RoundFlag language="th" />
+      </span>
+      <span
+        className="absolute top-0.5 left-0.5 z-10 h-6 w-6 overflow-hidden rounded-full border border-[var(--comic-black)] bg-white shadow-sm transition-transform duration-200 ease-out"
         style={{ transform: thai ? 'translateX(2rem)' : 'translateX(0)' }}
       >
         <RoundFlag language={language} />

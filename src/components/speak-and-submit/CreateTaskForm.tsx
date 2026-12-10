@@ -13,6 +13,7 @@ import ComicButton from '../ComicButton';
 import ComicCard from '../ComicCard';
 import ComicText from '../ComicText';
 import ComicTitle from '../ComicTitle';
+import EditorInfo from '../presentation/EditorInfo';
 import ClassCheckboxDropdown from '../projects/ClassCheckboxDropdown';
 import type {
   ItemTaskType,
@@ -86,19 +87,17 @@ function emptyPrompt(): PromptDraft {
 
 function RecordingLimitField({
   value,
-  helper,
   onChange,
 }: {
   value: number;
-  helper: string;
   onChange: (seconds: number) => void;
 }) {
   return (
     <div>
-      <ComicText className="text-[var(--comic-dark)] font-bold mb-2">
-        Recording limit (seconds)
-      </ComicText>
-      <ComicText className="text-[var(--comic-dark)] text-sm mb-2">{helper}</ComicText>
+      <div className="mb-2 flex items-center gap-2">
+        <ComicText className="text-[var(--comic-dark)] font-bold text-sm">Recording Limit:</ComicText>
+        <EditorInfo text="The recording stops at this time." />
+      </div>
       <div className="mb-3 flex flex-wrap gap-2">
         {RECORDING_LIMITS.map((seconds) => (
           <button
@@ -621,7 +620,6 @@ export default function CreateTaskForm({
                 {isPrompt ? null : (
                   <RecordingLimitField
                     value={section.max_recording_seconds}
-                    helper="The student recording stops at this time."
                     onChange={(seconds) =>
                       updateSection(section.id, (current) => ({
                         ...current,
@@ -711,7 +709,6 @@ export default function CreateTaskForm({
                           </div>
                           <RecordingLimitField
                             value={prompt.maxRecordingSeconds}
-                            helper="This prompt stops at this time. Use a shorter limit for a short answer."
                             onChange={(seconds) =>
                               updateSection(section.id, (current) => ({
                                 ...current,
