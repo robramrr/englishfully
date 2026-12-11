@@ -68,7 +68,7 @@ function PromptOptionDisplay({
   className = '',
 }: PromptOptionDisplayProps) {
   return (
-    <div className={`student-prompt-option space-y-1 leading-snug ${className}`}>
+    <div className={`student-prompt-option space-y-2 leading-snug ${className}`}>
       <p className="student-prompt-heading flex items-baseline justify-between gap-3 text-[var(--comic-dark)]">
         <span className="student-prompt-title">{content}</span>
         {optionLabel ? (
@@ -835,43 +835,46 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
   }
 
   return (
-    <div className={`speak-page min-h-screen bg-[var(--comic-light)] px-4 py-8 ${language === 'th' ? 'speak-lang-th' : ''}`}>
+    <div className={`speak-page min-h-screen bg-[var(--comic-light)] px-3 py-5 sm:px-4 sm:py-6 ${language === 'th' ? 'speak-lang-th' : ''}`}>
       <style jsx global>{`
         .speak-page .student-prompt-option {
-          line-height: 1.35;
+          line-height: 1.45;
         }
         .speak-page .student-prompt-heading {
-          padding-bottom: 8px;
+          padding-bottom: 2px;
         }
         .speak-page .student-prompt-title,
         .speak-page .student-prompt-option-label {
-          font-size: 19px;
-          font-weight: bold;
+          font-size: 1.3rem;
+          font-weight: 700;
+          line-height: 1.35;
         }
-        .speak-page .student-prompt-rules {
-          font-size: 17px;
-          font-weight: normal;
-        }
+        .speak-page .student-prompt-rules,
         .speak-page .student-prompt-example,
         .speak-page .student-prompt-focus,
         .speak-page .student-spoken-meaning {
-          font-size: 17px;
-          font-weight: normal;
+          font-size: 1.125rem;
+          font-weight: 500;
+          line-height: 1.5;
         }
         .speak-page .student-prompt-source {
-          font-size: 15px;
+          font-size: 1rem;
           font-style: italic;
-          font-weight: normal;
-          opacity: 0.65;
+          font-weight: 500;
+          line-height: 1.45;
+          opacity: 0.8;
         }
         .speak-page .student-prompt-limit {
-          font-size: 17px;
-          font-weight: bold;
-          line-height: 1.35;
+          font-size: 1.05rem;
+          font-weight: 600;
+          line-height: 1.4;
+        }
+        .speak-page .student-prompt-focus .rounded-full {
+          font-size: 0.95rem;
         }
         .speak-page .student-choose-prompt {
-          font-size: 19px;
-          font-weight: bold;
+          font-size: 1.2rem;
+          font-weight: 700;
           line-height: 1.35;
         }
         .speak-page .speak-record-meta {
@@ -879,21 +882,21 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           justify-content: center;
           align-items: center;
           gap: 0.85rem;
-          margin-top: 0.45rem;
-          font-size: 15px;
+          margin-top: 0.5rem;
+          font-size: 1.05rem;
           font-weight: 600;
-          line-height: 1.25;
+          line-height: 1.3;
           color: var(--comic-dark);
         }
         .speak-page .speak-meta-line {
-          font-size: 15px;
-          font-weight: bold;
-          line-height: 1.25;
+          font-size: 1.05rem;
+          font-weight: 600;
+          line-height: 1.35;
         }
         .speak-page .speak-task-meta {
-          font-weight: 500;
-          line-height: 1.25;
-          font-size: clamp(0.68rem, 2.6vw, 1rem);
+          font-weight: 600;
+          line-height: 1.35;
+          font-size: 1.125rem;
         }
         .speak-page .speak-lang-row {
           display: flex;
@@ -1197,7 +1200,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
                     event.preventDefault();
                     handleSelectPrompt(option.id);
                   }}
-                  className="w-full cursor-pointer text-left comic-border bg-white rounded-lg p-3 hover:bg-[var(--comic-light)] transition-colors"
+                  className="w-full cursor-pointer text-left comic-border bg-white rounded-lg px-3 py-2.5 hover:bg-[var(--comic-light)] transition-colors"
                 >
                   <PromptOptionDisplay
                     content={shown(option.content)}

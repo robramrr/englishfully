@@ -205,6 +205,16 @@ body::before {
   box-shadow: none !important;
 }
 
+.speak-page .comic-card {
+  padding: 1rem 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .speak-page .comic-card {
+    padding: 1.2rem 1.25rem;
+  }
+}
+
 /* Presentation and vocabulary teacher tools — flat cards / buttons / titles */
 .presentation-page .comic-card,
 .vocabulary-page .comic-card,
@@ -4103,14 +4113,14 @@ body::before {
   flex-flow: row nowrap;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   width: max-content;
   max-width: 100%;
   margin-inline: auto;
   white-space: nowrap;
-  line-height: 1.05;
-  letter-spacing: 0.02em;
-  font-size: clamp(1.05rem, 4.2vw, 1.35rem);
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  font-size: clamp(1.35rem, 5.4vw, 1.7rem);
 }
 
 .speak-page h2.speak-tool-title span {
@@ -4120,8 +4130,8 @@ body::before {
 @media (min-width: 640px) {
   .speak-page h2.speak-tool-title {
     gap: 0.5rem;
-    letter-spacing: 0.05em;
-    font-size: clamp(2rem, 4vw, 3rem);
+    letter-spacing: 0.03em;
+    font-size: clamp(1.75rem, 3vw, 2.15rem);
   }
 }
 
@@ -4199,8 +4209,8 @@ body::before {
 .speak-page .speak-identity-title,
 .gradebook-page .speak-identity-title,
 .student-project-page .speak-identity-title {
-  font-size: 1.1875rem;
-  letter-spacing: 0.02em;
+  font-size: 1.4rem;
+  letter-spacing: 0.01em;
   line-height: 1.25;
 }
 
@@ -4212,7 +4222,7 @@ body::before {
   .speak-page .speak-identity-title,
   .gradebook-page .speak-identity-title,
   .student-project-page .speak-identity-title {
-    font-size: 1.3125rem;
+    font-size: 1.5rem;
   }
 }
 
@@ -4228,13 +4238,13 @@ body::before {
 .speak-page .speak-action-row .comic-button {
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 8.75rem;
+  max-width: 10rem;
   width: auto;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 0.45rem 0.5rem !important;
-  font-size: 0.75rem !important;
+  padding: 0.6rem 0.75rem !important;
+  font-size: 1rem !important;
   line-height: 1.2;
   transform: none !important;
 }
