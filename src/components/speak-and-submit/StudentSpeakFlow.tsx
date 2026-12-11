@@ -894,7 +894,7 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
           line-height: 1.35;
         }
         .speak-page .speak-task-meta {
-          font-weight: 600;
+          font-weight: 500;
           line-height: 1.35;
           font-size: 1.125rem;
         }
@@ -943,12 +943,10 @@ export default function StudentSpeakFlow({ taskId }: StudentSpeakFlowProps) {
 
         {step === 'identity' ? (
           <ComicCard>
-            <ComicTitle level={6} className="speak-identity-title mb-4 text-[var(--comic-primary)] text-center">
-              <span className="inline-flex items-center justify-center gap-2">
-                <FontAwesomeIcon icon={faHand} aria-hidden className="h-[0.85em] w-[0.85em]" />
-                {copy.whoAreYou}
-              </span>
-            </ComicTitle>
+            <h2 className="comic-title speak-identity-title mb-4 text-[var(--comic-primary)]">
+              <FontAwesomeIcon icon={faHand} aria-hidden className="h-[0.85em] w-[0.85em] shrink-0" />
+              <span>{copy.whoAreYou}</span>
+            </h2>
             <div className="space-y-4">
               {entryConfig.name_mode === 'first_last' ? (
                 <>
