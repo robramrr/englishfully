@@ -99,7 +99,7 @@ export default function Footer() {
               decoding="async"
             />
           </Link>
-          <div className="comic-text font-bold max-w-3xl mx-auto space-y-2 text-[var(--brand-navy)]">
+          <div className="comic-text mx-auto max-w-3xl space-y-2 text-base font-medium leading-relaxed text-[var(--brand-navy)] md:text-lg">
             <p className="flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
               <img
                 src={BOI_LOGO_URL}

@@ -266,7 +266,7 @@ function HomeSection() {
             </div>
           </div>
           <ComicCard className="w-full min-w-0 max-w-[460px] justify-self-center bg-white/95 comic-shadow-xl max-md:p-4 md:justify-self-end">
-            <ComicTitle level={3} className="mb-4 text-left text-[var(--comic-primary)] max-md:text-xl md:mb-5">
+            <ComicTitle level={3} className="mb-4 text-left text-[var(--comic-primary)] max-md:text-xl max-md:[text-shadow:none] md:mb-5">
               <span className="md:hidden">
                 {t.inPersonLearning.bookingFormTitle.replace(/^🕒\s*/, "")}
               </span>
