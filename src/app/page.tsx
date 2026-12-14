@@ -352,7 +352,9 @@ function HomeSection() {
                 </p>
               )}
               <ComicButton variant="primary" size="lg" className="w-full" disabled={bookingLoading}>
-                {bookingLoading ? t.inPersonLearning.submitting : t.inPersonLearning.requestBooking}
+                {bookingLoading
+                  ? t.inPersonLearning.submitting
+                  : t.inPersonLearning.requestBooking.replace(/^📅\s*/, "")}
               </ComicButton>
             </form>
           </ComicCard>
